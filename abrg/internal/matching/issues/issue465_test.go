@@ -50,20 +50,20 @@ func TestIssue465(t *testing.T) {
 			wantUnmatchedAddress: []string{"-Gポイントビル6階"},
 		},
 		{
-			// lg_code=111031 machiaza_id=0016001 holds lot 601-2.
-			name:                 "issue465-5 [埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９] floor after hyphen",
-			query:                query("埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９"),
-			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "埼玉県さいたま市大宮区北袋町1丁目601-2",
-			wantUnmatchedAddress: []string{"-F1069"},
-		},
-		{
 			// lg_code=131016 machiaza_id=0055000 holds lot 1-2.
 			name:                 "issue465-4 [東京都千代田区二番町１番地２－番町ハイム４０４号室] town ending in 番町",
 			query:                query("東京都千代田区二番町１番地２－番町ハイム４０４号室"),
 			wantMatchLevel:       model.MatchLevelParcel,
 			wantMatchedAddress:   "東京都千代田区二番町1-2",
 			wantUnmatchedAddress: []string{"-番町ハイム404号室"},
+		},
+		{
+			// lg_code=111031 machiaza_id=0016001 holds lot 601-2.
+			name:                 "issue465-5 [埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９] floor after hyphen",
+			query:                query("埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９"),
+			wantMatchLevel:       model.MatchLevelParcel,
+			wantMatchedAddress:   "埼玉県さいたま市大宮区北袋町1丁目601-2",
+			wantUnmatchedAddress: []string{"-F1069"},
 		},
 	})
 }
