@@ -1,6 +1,7 @@
 package matching
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -79,6 +80,26 @@ func consumedParcelPrefix(results []model.MatchedResult, prefix string) bool {
 		}
 	}
 	return false
+}
+
+// noConnector is the の that joins a town or a number to the next number, in
+// the katakana the search address holds it in.
+// It is also a parcel-number prefix ABR records (ノ137).
+const noConnector = "ノ"
+
+// hiraganaNoBeforeNumber matches a の written in hiragana right before a number.
+var hiraganaNoBeforeNumber = regexp.MustCompile(`の[0-9〇一二三四五六七八九十百千]`)
+
+// droppedParcelPrefix reports whether the result leaves out a prefix the
+// address wrote as part of its number.
+// A の written in hiragana may only join the number to the town (ソの406), so an
+// answer without it drops nothing.
+// Written in katakana, ノ is a prefix or a koaza like any other.
+func droppedParcelPrefix(results []model.MatchedResult, prefix, normalizedAddr string) bool {
+	if prefix == noConnector && hiraganaNoBeforeNumber.MatchString(normalizedAddr) {
+		return false
+	}
+	return !consumedParcelPrefix(results, prefix)
 }
 
 // townPortion returns the address portion after the city/ward boundary.
