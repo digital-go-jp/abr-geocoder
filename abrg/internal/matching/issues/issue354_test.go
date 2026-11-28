@@ -42,12 +42,13 @@ func TestIssue354(t *testing.T) {
 		{
 			// lg_code=172073 machiaza_id=0066125 (柳田町 ヒ) holds the parcel ヱ145-1,
 			// and 14字 is another koaza of 柳田町.
-			name:                 "issue354-3 [石川県羽咋市柳田町ヒヱ145番地1]",
-			query:                query("石川県羽咋市柳田町ヒヱ145番地1"),
-			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県羽咋市柳田町ヒ",
-			wantUnmatchedAddress: []string{"ヱ145-1"},
-			wantStructured:       map[string]any{FieldOazaCho: "柳田町", FieldKoaza: "ヒ"},
+			name:               "issue354-3 [石川県羽咋市柳田町ヒヱ145番地1]",
+			query:              query("石川県羽咋市柳田町ヒヱ145番地1"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "石川県羽咋市柳田町ヒヱ145-1",
+			wantStructured: map[string]any{
+				FieldOazaCho: "柳田町", FieldKoaza: "ヒ", FieldPrcNum1: "ヱ145", FieldPrcNum2: "1",
+			},
 		},
 	})
 }

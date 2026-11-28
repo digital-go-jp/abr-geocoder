@@ -105,5 +105,19 @@ func TestIssue336(t *testing.T) {
 				FieldChome:   "３丁目",
 			},
 		},
+		{
+			// The town name is written in kana, so a kana run stands in front of
+			// the first number.
+			name:               "issue336-7 [静岡県富士市さんどまき158] kana town name before the number",
+			query:              query("静岡県富士市さんどまき158"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "静岡県富士市さんどまき158",
+			wantStructured: map[string]any{
+				FieldPref:    "静岡県",
+				FieldCity:    "富士市",
+				FieldOazaCho: "さんどまき",
+				FieldPrcNum1: "158",
+			},
+		},
 	})
 }
