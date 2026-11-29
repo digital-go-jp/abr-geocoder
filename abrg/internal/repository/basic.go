@@ -1,9 +1,11 @@
 package repository
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,32 +19,53 @@ const basicColumns = `normalized_address, lg_code, machiaza_id, rsdt_addr_flg,
 	pref, county, city, ward, kyoto_st, oaza_cho, chome, koaza, machiaza_dist,
 	has_chome, parcel_count, rsdtdsp_count, ` + coordColumns
 
-// FindBasicByAddress searches cache_machiaza by normalized_address.
+// basicByAddressQuery holds only the equality filter on normalized_address.
+// DuckDB reads idx_machiaza_normalized only when no other filter is in the WHERE clause,
+// so the prefecture filter is applied in Go.
+const basicByAddressQuery = "SELECT " + basicColumns + " FROM cache_machiaza WHERE normalized_address = ?"
+
+// FindBasicByAddress returns up to params.Limit cache_machiaza rows with normalized_address params.Address in params.PrefCode,
+// ordered as orderBasicResults orders them.
 func (r *DB) FindBasicByAddress(ctx context.Context, params BasicSearchParams) ([]BasicResult, error) {
-	query, args := basicByAddressQuery(params)
-	results, err := queryRows(ctx, r.db, query, args, params.Limit, scanBasicResultRow)
+	results, err := queryRows(ctx, r.db, basicByAddressQuery, []any{params.Address}, params.Limit, scanBasicResultRow)
 	if err != nil {
 		return nil, fmt.Errorf("find basic by address %q: %w", params.Address, err)
 	}
-	return results, nil
+	// One address matches a few rows, and sorting them here is faster than ORDER BY in the query.
+	return orderBasicResults(filterBasicByPref(results, params.PrefCode), params.Limit), nil
 }
 
-// basicByAddressQuery returns the query of FindBasicByAddress and its arguments.
-func basicByAddressQuery(params BasicSearchParams) (string, []any) {
-	// The address is looked up alone in a materialized CTE.
-	// DuckDB reads idx_machiaza_normalized only for an equality filter on its
-	// own: with another filter or with ORDER BY and LIMIT in the same query,
-	// it scans the whole table.
-	query := "WITH c AS MATERIALIZED (SELECT * FROM cache_machiaza WHERE normalized_address = ?) SELECT " + basicColumns + " FROM c"
+// filterBasicByPref returns the rows whose lg_code lies in prefCode, reusing the backing array of results.
+func filterBasicByPref(results []BasicResult, prefCode string) []BasicResult {
+	return slices.DeleteFunc(results, func(br BasicResult) bool { return !model.InPref(br.LgCode, prefCode) })
+}
 
-	args := []any{params.Address}
-	if params.PrefCode != "" && params.PrefCode != model.All {
-		query += " WHERE pref_code = ?"
-		args = append(args, params.PrefCode)
+// orderBasicResults sorts results and returns the first limit of them.
+// The order is parcel_count + rsdtdsp_count descending, machiaza_id descending, lg_code,
+// then rsdt_addr_flg with null last.
+func orderBasicResults(results []BasicResult, limit int) []BasicResult {
+	slices.SortStableFunc(results, func(a, b BasicResult) int {
+		return cmp.Or(
+			cmp.Compare(b.ParcelCount+b.RsdtdspCount, a.ParcelCount+a.RsdtdspCount),
+			strings.Compare(b.MachiazaID, a.MachiazaID),
+			strings.Compare(a.LgCode, b.LgCode),
+			compareNullLast(a.RsdtAddrFlg, b.RsdtAddrFlg),
+		)
+	})
+	return results[:min(limit, len(results))]
+}
+
+// compareNullLast compares two optional strings, ordering nil after every value.
+func compareNullLast(a, b *string) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
 	}
-
-	query += " ORDER BY (parcel_count + rsdtdsp_count) DESC, machiaza_id DESC, lg_code, rsdt_addr_flg LIMIT ?"
-	return query, append(args, params.Limit)
+	return strings.Compare(*a, *b)
 }
 
 // scanBasicResultRow scans a row matching basicColumns into a BasicResult.

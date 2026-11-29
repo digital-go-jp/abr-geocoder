@@ -2,10 +2,7 @@ package matching
 
 import (
 	"context"
-	"strconv"
 	"strings"
-
-	"github.com/digital-go-jp/abr-geocoder/common/validate"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -101,24 +98,9 @@ func (n *Impl) detectLgCode(searchAddr, queryPref string) string {
 	}
 
 	cityWard := searchAddr[:cityEndIdx]
-	if lgCode, ok := n.cityWardLgCodes[cityWard]; ok && inPref(lgCode, queryPref) {
+	if lgCode, ok := n.cityWardLgCodes[cityWard]; ok && model.InPref(lgCode, queryPref) {
 		return lgCode
 	}
 
 	return ""
-}
-
-// inPref reports whether lgCode belongs to the prefecture pref.
-// Any lgCode belongs to pref "all" or "".
-// The codes are compared as numbers, so pref "1" matches lg_code "011002".
-func inPref(lgCode, pref string) bool {
-	if pref == "" || pref == model.All {
-		return true
-	}
-	want, err := validate.ParsePrefectureCode(pref)
-	if err != nil || len(lgCode) < 2 {
-		return false
-	}
-	got, err := strconv.Atoi(lgCode[:2])
-	return err == nil && got == want
 }
