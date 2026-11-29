@@ -84,6 +84,9 @@ type CacheConfig struct {
 	DuckDBMemoryLimit string
 }
 
+// EnvDuckDBThreads names the environment variable behind CacheConfig.DuckDBThreads.
+const EnvDuckDBThreads = "ABRG_DUCKDB_THREADS"
+
 func Load() *Config {
 	return &Config{
 		Server: ServerConfig{
@@ -96,7 +99,7 @@ func Load() *Config {
 		},
 		Cache: CacheConfig{
 			Path:              env.GetEnv(duckdb.EnvCachePath, defaultCachePath()),
-			DuckDBThreads:     env.GetEnv("ABRG_DUCKDB_THREADS", "2"),
+			DuckDBThreads:     env.GetEnv(EnvDuckDBThreads, "2"),
 			DuckDBMemoryLimit: env.GetEnv("ABRG_DUCKDB_MEMORY_LIMIT", ""),
 		},
 	}
