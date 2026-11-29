@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"sync"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matchlevel"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -12,6 +13,8 @@ import (
 
 type DB struct {
 	db *sql.DB
+	// mixedMachiaza is loaded on first use; see loadMixedMachiaza.
+	mixedMachiaza func() (map[string]struct{}, error)
 }
 
 // coordColumns selects lon and lat as DOUBLE. Scanning a FLOAT into a float64
@@ -19,7 +22,9 @@ type DB struct {
 const coordColumns = "lon::DOUBLE AS lon, lat::DOUBLE AS lat"
 
 func NewRepository(db *sql.DB) *DB {
-	return &DB{db: db}
+	return &DB{db: db, mixedMachiaza: sync.OnceValues(func() (map[string]struct{}, error) {
+		return loadMixedMachiaza(context.Background(), db)
+	})}
 }
 
 // queryRows scans every row of query with scanFn; limit only sizes the slice.
