@@ -63,7 +63,7 @@ func (r *DB) FindNearestBasic(ctx context.Context, params SpatialParams) ([]Reve
 
 // loadMixedMachiaza returns the machiaza, keyed by lg_code+machiaza_id, that
 // ABR stores as one row per rsdt_addr_flg because 住居表示実施/非実施 coexist.
-func loadMixedMachiaza(ctx context.Context, db *sql.DB) (map[string]struct{}, error) {
+func loadMixedMachiaza(ctx context.Context, db *stmtCache) (map[string]struct{}, error) {
 	keys, err := queryRows(ctx, db,
 		"SELECT lg_code || machiaza_id FROM cache_machiaza GROUP BY lg_code, machiaza_id HAVING count(DISTINCT rsdt_addr_flg) > 1",
 		nil, 0, func(rows *sql.Rows) (string, error) {
