@@ -3,9 +3,11 @@ package model
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
+	"github.com/digital-go-jp/abr-geocoder/common/validate"
 )
 
 type MatchLevel string
@@ -68,6 +70,21 @@ const (
 	// Prefecture records have lg_code like "130001" where positions [2:5] = "000".
 	BaseCitySuffix = "000"
 )
+
+// InPref reports whether lgCode belongs to the prefecture pref.
+// Any lgCode belongs to pref All or "".
+// The codes are compared as numbers, so pref "1" matches lg_code "011002".
+func InPref(lgCode, pref string) bool {
+	if pref == "" || pref == All {
+		return true
+	}
+	want, err := validate.ParsePrefectureCode(pref)
+	if err != nil || len(lgCode) < LgCodePrefLength {
+		return false
+	}
+	got, err := strconv.Atoi(lgCode[:LgCodePrefLength])
+	return err == nil && got == want
+}
 
 type Category string
 
