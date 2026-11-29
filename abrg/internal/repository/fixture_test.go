@@ -418,3 +418,76 @@ func TestBasicByAddressQueryUsesIndex(t *testing.T) {
 		})
 	}
 }
+
+// TestFindNearest_MixedRsdtAddrFlg covers a machiaza where 住居表示実施/非実施
+// coexist, which ABR stores as one row per rsdt_addr_flg.
+// Each reverse result is one row, with the flag the forward matcher reports:
+// 1 for a residential address, null for a parcel or the machiaza itself.
+func TestFindNearest_MixedRsdtAddrFlg(t *testing.T) {
+	ctx := context.Background()
+	repo := newFixtureRepo(t)
+	const lon, lat = 139.8000, 35.7000
+	stmts := []string{
+		`INSERT INTO cache_machiaza
+			(pref_code, lg_code, machiaza_id, rsdt_addr_flg, pref, city, oaza_cho, normalized_address, parcel_count, rsdtdsp_count, lon, lat)
+		 VALUES
+			(13, '131016', '0002000', 0, '東京都', '千代田区', '混在町', '1000代田区混在町', 1, 0, NULL, NULL),
+			(13, '131016', '0002000', 1, '東京都', '千代田区', '混在町', '1000代田区混在町', 0, 1, 139.8000, 35.7000)`,
+		`INSERT INTO cache_rsdtdsp
+			(pref_code, lg_code, machiaza_id, blk_id, rsdt_id, blk_num, rsdt_num, lon, lat)
+		 VALUES (13, '131016', '0002000', '001', '001', '1', '1', 139.8000, 35.7000)`,
+		`INSERT INTO cache_parcel
+			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, lon, lat)
+		 VALUES (13, '131016', '0002000', '000000001', '1', 139.8000, 35.7000)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := repo.db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("insert fixture: %v", err)
+		}
+	}
+	params := SpatialParams{Lon: lon, Lat: lat, Limit: 1, Radius: 1000}
+
+	tests := []struct {
+		name    string
+		find    func() ([]ReverseBaseFields, error)
+		wantFlg string
+	}{
+		{"residential", func() ([]ReverseBaseFields, error) {
+			rs, err := repo.FindNearestResidential(ctx, params)
+			return baseFields(rs, func(r ReverseResidentialResult) ReverseBaseFields { return r.ReverseBaseFields }), err
+		}, "1"},
+		{"parcel", func() ([]ReverseBaseFields, error) {
+			rs, err := repo.FindNearestParcel(ctx, params)
+			return baseFields(rs, func(r ReverseParcelResult) ReverseBaseFields { return r.ReverseBaseFields }), err
+		}, "<nil>"},
+		{"basic", func() ([]ReverseBaseFields, error) {
+			return repo.FindNearestBasic(ctx, params)
+		}, "<nil>"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			results, err := tt.find()
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("returned %d results, want 1", len(results))
+			}
+			got := results[0]
+			if got.MachiazaID != "0002000" || strVal(got.OazaCho) != "混在町" {
+				t.Errorf("MachiazaID/OazaCho = %q/%s, want 0002000/混在町", got.MachiazaID, strVal(got.OazaCho))
+			}
+			if strVal(got.RsdtAddrFlg) != tt.wantFlg {
+				t.Errorf("RsdtAddrFlg = %s, want %s", strVal(got.RsdtAddrFlg), tt.wantFlg)
+			}
+		})
+	}
+}
+
+func baseFields[T any](rs []T, base func(T) ReverseBaseFields) []ReverseBaseFields {
+	out := make([]ReverseBaseFields, len(rs))
+	for i, r := range rs {
+		out[i] = base(r)
+	}
+	return out
+}
