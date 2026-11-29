@@ -84,6 +84,11 @@ func newDuckDBCache(ctx context.Context, cachePath string, cfg config.CacheConfi
 	if err := applyMemoryLimit(ctx, conn, cfg.DuckDBMemoryLimit); err != nil {
 		return nil, err
 	}
+	// Late materialization turns ORDER BY ... LIMIT into a second scan of the whole table by rowid,
+	// which neither the WHERE clause nor zonemaps narrow.
+	if _, err := conn.ExecContext(ctx, "SET GLOBAL late_materialization_max_rows = 0"); err != nil {
+		return nil, fmt.Errorf("failed to disable late materialization: %w", err)
+	}
 
 	// Check the schema version before any query touches the cache tables.
 	if err := checkSchemaVersion(ctx, conn); err != nil {
