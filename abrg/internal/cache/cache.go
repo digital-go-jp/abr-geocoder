@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/digital-go-jp/abr-geocoder/common/db"
+	"github.com/digital-go-jp/abr-geocoder/common/env"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/config"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
@@ -36,6 +37,16 @@ func NewDuckDBCache(ctx context.Context, flagPath string) (*DuckDBCache, error) 
 	cfg := config.Load()
 	cachePath := duckdb.ResolvePath(flagPath, cfg.Cache.Path)
 	return newDuckDBCache(ctx, cachePath, cfg.Cache)
+}
+
+// NewDuckDBCacheForMatching is NewDuckDBCache for the commands that match addresses.
+// It runs DuckDB on one thread unless ABRG_DUCKDB_THREADS is set.
+// Matching issues point lookups from one worker per core,
+// and a second DuckDB thread only competes with those workers.
+func NewDuckDBCacheForMatching(ctx context.Context, flagPath string) (*DuckDBCache, error) {
+	cfg := config.Load()
+	cfg.Cache.DuckDBThreads = env.GetEnv(config.EnvDuckDBThreads, "1")
+	return newDuckDBCache(ctx, duckdb.ResolvePath(flagPath, cfg.Cache.Path), cfg.Cache)
 }
 
 // NewDuckDBCacheFromPath opens the cache at cachePath and, unlike NewDuckDBCache,
