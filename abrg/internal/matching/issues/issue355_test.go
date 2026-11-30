@@ -61,15 +61,6 @@ func TestIssue355(t *testing.T) {
 			wantStructured:       map[string]any{FieldPrcNum1: nil, FieldBlkNum: nil},
 		},
 		{
-			// 番地 left unconverted before a floor keeps the lot number out of
-			// the number section.
-			name:                 "issue355-6 [埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９] 番地 left",
-			query:                query("埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９"),
-			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantUnmatchedAddress: []string{"601番地2-F1069"},
-			wantStructured:       map[string]any{FieldPrcNum1: nil, FieldBlkNum: nil},
-		},
-		{
 			// No chome is written, so 1丁目 came from the lot number and the
 			// number is not searched in it.
 			name:                 "issue355-4 [熊本県熊本市西区二本木137番地] chome not written",

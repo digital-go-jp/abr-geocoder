@@ -87,8 +87,9 @@ var (
 	// banchiEnd handles: N番地M at the end, or before the space that sets
 	// off a floor or room (9番地15 -1F) -> N-M
 	banchiEnd = regexp.MustCompile(`(\d+)番地(\d+)( |$)`)
-	// banchiBuilding handles: N番地M+building -> N-M building
-	banchiBuilding = regexp.MustCompile(`(\d+)番地(\d+)([^\d\s-])`)
+	// banchiBuilding handles: N番地M+building -> N-M building. A hyphen
+	// before the building stays with it (11番地2-ビル -> 11-2 -ビル).
+	banchiBuilding = regexp.MustCompile(`(\d+)番地(\d+)([^\d\s])`)
 	// banchiSakiNotEnd handles: N番地先+text -> N番地先 text
 	banchiSakiNotEnd = regexp.MustCompile(`(\d+番地先)([^\s])`)
 	// banchiSingleEnd handles: N番地 (at end) -> N
