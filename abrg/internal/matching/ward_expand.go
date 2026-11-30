@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/cache"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matchlevel"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
@@ -26,10 +27,6 @@ func (n *Impl) tryWardExpansion(
 	addressType model.NormalizeCategory,
 	baseResults []model.MatchedResult,
 ) ([]model.MatchedResult, error) {
-	// A caller-pinned prefecture would filter out every candidate city anyway.
-	if query.Pref != model.All && query.Pref != "" {
-		return nil, nil
-	}
 	// An exact match down to the machiaza leaves nothing for another city to
 	// improve on, and every candidate costs a further pass over the matching path.
 	base, hasBase := strongestResult(baseResults)
@@ -42,7 +39,13 @@ func (n *Impl) tryWardExpansion(
 	// The dictionary is keyed by the normalized ward name, so that ケ, ヶ and ガ
 	// spellings of 保土ケ谷区 all reach it.
 	wardKey, _ := transform.TextForDB(ward)
-	candidates := n.wardCandidates[wardKey]
+	// A prefecture given in the query leaves only its own cities.
+	var candidates []cache.WardCandidate
+	for _, c := range n.wardCandidates[wardKey] {
+		if model.InPref(c.PrefCode, query.Pref) {
+			candidates = append(candidates, c)
+		}
+	}
 	if len(candidates) == 0 {
 		return nil, nil
 	}
