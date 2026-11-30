@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
@@ -68,6 +69,19 @@ func compareNullLast(a, b *string) int {
 	return strings.Compare(*a, *b)
 }
 
+// narrowASCII returns s with full-width ASCII narrowed.
+// It returns s itself when nothing changes.
+func narrowASCII(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	narrowed := char.NarrowASCII(*s)
+	if narrowed == *s {
+		return s
+	}
+	return &narrowed
+}
+
 // scanBasicResultRow scans a row matching basicColumns into a BasicResult.
 func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	var (
@@ -88,6 +102,13 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	); err != nil {
 		return BasicResult{}, err
 	}
+	abrNames := model.MachiazaNames{
+		KyotoSt:      scanOpt(kyotoSt),
+		OazaCho:      scanOpt(oazaCho),
+		Chome:        scanOpt(chome),
+		Koaza:        scanOpt(koaza),
+		MachiazaDist: scanOpt(machiazaDist),
+	}
 	return BasicResult{
 		NormalizedAddress: scanStr(stdAddr),
 		LgCode:            scanStr(lgCode),
@@ -97,11 +118,12 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 		County:            scanOpt(county),
 		City:              scanStr(city),
 		Ward:              scanOpt(ward),
-		KyotoSt:           scanOpt(kyotoSt),
-		OazaCho:           scanOpt(oazaCho),
-		Chome:             scanOpt(chome),
-		Koaza:             scanOpt(koaza),
-		MachiazaDist:      scanOpt(machiazaDist),
+		KyotoSt:           narrowASCII(abrNames.KyotoSt),
+		OazaCho:           narrowASCII(abrNames.OazaCho),
+		Chome:             narrowASCII(abrNames.Chome),
+		Koaza:             narrowASCII(abrNames.Koaza),
+		MachiazaDist:      narrowASCII(abrNames.MachiazaDist),
+		ABRNames:          abrNames,
 		HasChome:          hasChome.Valid && hasChome.Bool,
 		ParcelCount:       int(parcelCount.Int64),
 		RsdtdspCount:      int(rsdtdspCount.Int64),

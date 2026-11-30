@@ -99,7 +99,7 @@ func TestIssue365(t *testing.T) {
 			name:                 "issue365 [東京都新宿区西親宿2-8-1] chome before a hyphen",
 			query:                query("東京都新宿区西親宿2-8-1"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目",
 			wantUnmatchedAddress: []string{"8-1"},
 		},
 		{
@@ -107,7 +107,7 @@ func TestIssue365(t *testing.T) {
 			name:               "issue365 [東京都新宿区西親宿2] single number naming a chome",
 			query:              query("東京都新宿区西親宿2"),
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "東京都新宿区西新宿2丁目",
+			wantMatchedAddress: "東京都新宿区西新宿２丁目",
 		},
 	}
 	runNormalizeTests(t, tests)

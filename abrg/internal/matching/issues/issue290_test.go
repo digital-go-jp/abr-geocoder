@@ -87,13 +87,13 @@ func TestIssue290(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "福井県大野市犬山22字",
+			wantMatchedAddress:   "福井県大野市犬山２２字",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:    "福井県",
 				FieldCity:    "大野市",
 				FieldOazaCho: "犬山",
-				FieldKoaza:   "22字",
+				FieldKoaza:   "２２字",
 			},
 		},
 	})

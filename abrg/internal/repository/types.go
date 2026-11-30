@@ -24,11 +24,14 @@ type BasicResult struct {
 	Chome             *string
 	Koaza             *string
 	MachiazaDist      *string
-	HasChome          bool
-	ParcelCount       int
-	RsdtdspCount      int
-	Lon               *float64
-	Lat               *float64
+	// ABRNames holds the name columns as the cache stores them.
+	// The fields above narrow full-width ASCII, which the matcher compares with the input.
+	ABRNames     model.MachiazaNames
+	HasChome     bool
+	ParcelCount  int
+	RsdtdspCount int
+	Lon          *float64
+	Lat          *float64
 }
 
 // LevenshteinParams holds parameters for fuzzy Levenshtein search.

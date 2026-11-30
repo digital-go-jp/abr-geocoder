@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/common/validate"
@@ -129,6 +130,42 @@ type MachiazaData struct {
 	HasChome     bool // The oaza has chome variations
 	ParcelCount  int  // Parcel records under this machiaza
 	RsdtdspCount int  // Residential records under this machiaza
+	// Names holds the name columns as ABR writes them.
+	// The matcher works on StructuredAddress, where full-width ASCII is narrowed.
+	Names MachiazaNames
+}
+
+// MachiazaNames holds the name columns of a machiaza.
+type MachiazaNames struct {
+	KyotoSt, OazaCho, Chome, Koaza, MachiazaDist *string
+}
+
+// RestoreABRNames puts the names ABR writes back into r, in StructuredAddress and in MatchedAddress.
+// A name the matcher replaced with its own, such as a chome built from the input, is left as it is.
+func (r *MatchedResult) RestoreABRNames() {
+	sa := &r.StructuredAddress
+	narrowed := formatMachiazaNames(sa)
+	names := r.Machiaza.Names
+	restoreName(&sa.KyotoSt, names.KyotoSt)
+	restoreName(&sa.OazaCho, names.OazaCho)
+	restoreName(&sa.Chome, names.Chome)
+	restoreName(&sa.Koaza, names.Koaza)
+	restoreName(&sa.MachiazaDist, names.MachiazaDist)
+	if written := formatMachiazaNames(sa); written != narrowed {
+		r.MatchedAddress = strings.Replace(r.MatchedAddress, narrowed, written, 1)
+	}
+}
+
+// restoreName sets *field to abr when *field is the narrowed form of abr.
+func restoreName(field **string, abr *string) {
+	if *field != nil && abr != nil && **field == char.NarrowASCII(*abr) {
+		*field = abr
+	}
+}
+
+// formatMachiazaNames returns the machiaza part of FormatAddress.
+func formatMachiazaNames(sa *StructuredAddress) string {
+	return FormatAddress(&StructuredAddress{KyotoSt: sa.KyotoSt, OazaCho: sa.OazaCho, Chome: sa.Chome, Koaza: sa.Koaza})
 }
 
 type StructuredAddress struct {
@@ -214,7 +251,7 @@ func FormatAddress(sa *StructuredAddress) string {
 // addressWriter concatenates address parts, separating adjacent digits across parts.
 type addressWriter struct {
 	sb   strings.Builder
-	last byte
+	last rune
 }
 
 func (w *addressWriter) write(ptr *string, prefix string) {
@@ -222,14 +259,15 @@ func (w *addressWriter) write(ptr *string, prefix string) {
 		return
 	}
 	s := *ptr
+	first, _ := utf8.DecodeRuneInString(s)
 	switch {
 	case prefix != "":
 		w.sb.WriteString(prefix)
-	case char.IsASCIIDigit(w.last) && char.IsASCIIDigit(s[0]):
+	case char.IsDigit(w.last) && char.IsDigit(first):
 		w.sb.WriteString("-")
 	}
 	w.sb.WriteString(s)
-	w.last = s[len(s)-1]
+	w.last, _ = utf8.DecodeLastRuneInString(s)
 }
 
 func hasValue(ptr *string) bool {

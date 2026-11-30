@@ -41,7 +41,7 @@ func TestIssue299(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "埼玉県さいたま市大宮区高鼻町1丁目",
+			wantMatchedAddress: "埼玉県さいたま市大宮区高鼻町１丁目",
 			wantStructured: map[string]any{
 				FieldPref:    "埼玉県",
 				FieldCity:    "さいたま市",

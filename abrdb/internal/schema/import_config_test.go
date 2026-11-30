@@ -196,7 +196,7 @@ func TestCategoryConfig_ToCategoryInfo(t *testing.T) {
 		S3PosPath:  "pp/",
 		TextColumns: []ColumnDef{
 			{Name: "lg_code", Type: "CHAR(6)"},
-			{Name: "rsdt_num", Type: "INTEGER", ConvertFullwidth: true},
+			{Name: "rsdt_num", Type: "INTEGER"},
 		},
 		PosColumns: []ColumnDef{
 			{Name: "lg_code", Type: "CHAR(6)"},
@@ -206,17 +206,6 @@ func TestCategoryConfig_ToCategoryInfo(t *testing.T) {
 		Filters:     &FilterConfig{"pref": {"01"}},
 	}
 	info := cat.toCategoryInfo()
-
-	// Only text columns explicitly flagged convert_fullwidth are tracked.
-	if !info.FullwidthColumns["rsdt_num"] {
-		t.Error("FullwidthColumns should include rsdt_num")
-	}
-	if info.FullwidthColumns["lg_code"] {
-		t.Error("FullwidthColumns must not include unflagged lg_code")
-	}
-	if len(info.FullwidthColumns) != 1 {
-		t.Errorf("FullwidthColumns = %v, want only rsdt_num", info.FullwidthColumns)
-	}
 
 	// Column types are mapped to DuckDB types.
 	if got := info.TextColumnTypes["lg_code"]; got != "VARCHAR" {

@@ -69,6 +69,7 @@ func basicMachiaza(br *BasicResult) model.MachiazaData {
 		HasChome:     br.HasChome,
 		ParcelCount:  br.ParcelCount,
 		RsdtdspCount: br.RsdtdspCount,
+		Names:        br.ABRNames,
 	}
 }
 

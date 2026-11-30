@@ -296,6 +296,7 @@ func (s *twoStageSearch) normalizeWithBasic(
 
 	// Merge basic address info from basicResults (avoids redundant DB queries)
 	result.StructuredAddress.MergeFrom(&basic.StructuredAddress)
+	result.Machiaza.Names = basic.Machiaza.Names
 
 	// For residential search, extract chome from searchAddr if present (e.g., "舞浜2@:11" -> "2丁目")
 	if category == model.CategoryResidential && result.StructuredAddress.Chome == nil {

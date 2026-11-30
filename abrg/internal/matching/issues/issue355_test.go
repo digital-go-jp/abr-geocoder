@@ -47,9 +47,9 @@ func TestIssue355(t *testing.T) {
 			name:                 "issue355-3 [東京都新宿区西親宿二丁目8-1] chome written",
 			query:                query("東京都新宿区西親宿二丁目8-1"),
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
-			wantStructured:       map[string]any{FieldOazaCho: "西新宿", FieldChome: "2丁目", FieldBlkNum: "8"},
+			wantStructured:       map[string]any{FieldOazaCho: "西新宿", FieldChome: "２丁目", FieldBlkNum: "8"},
 		},
 		{
 			// A number left before the number section belongs to a building

@@ -22,7 +22,7 @@ func TestIssue458(t *testing.T) {
 			name:                 "issue458-1 [千葉県流山市西初石２丁目９２６番の３プライムガーデン初石６１５] 番の",
 			query:                query("千葉県流山市西初石２丁目９２６番の３プライムガーデン初石６１５"),
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "千葉県流山市西初石2丁目926-3",
+			wantMatchedAddress:   "千葉県流山市西初石２丁目926-3",
 			wantUnmatchedAddress: []string{"プライムガーデン初石615"},
 			wantStructured:       map[string]any{FieldPrcNum1: "926", FieldPrcNum2: "3"},
 		},
