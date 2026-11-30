@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"strconv"
 
 	"github.com/digital-go-jp/abr-geocoder/common/db"
@@ -88,6 +89,10 @@ func newDuckDBCache(ctx context.Context, cachePath string, cfg config.CacheConfi
 	cache := &DuckDBCache{
 		db: conn,
 	}
+
+	// database/sql keeps two idle connections and closes the others after each query.
+	// The repository's prepared statements belong to a connection and are prepared again on a new one.
+	conn.SetMaxIdleConns(runtime.GOMAXPROCS(0))
 
 	if err := applyThreadLimit(ctx, conn, cfg.DuckDBThreads); err != nil {
 		return nil, err

@@ -12,7 +12,7 @@ import (
 )
 
 type DB struct {
-	db *sql.DB
+	db *stmtCache
 	// mixedMachiaza is loaded on first use; see loadMixedMachiaza.
 	mixedMachiaza func() (map[string]struct{}, error)
 }
@@ -22,13 +22,14 @@ type DB struct {
 const coordColumns = "lon::DOUBLE AS lon, lat::DOUBLE AS lat"
 
 func NewRepository(db *sql.DB) *DB {
-	return &DB{db: db, mixedMachiaza: sync.OnceValues(func() (map[string]struct{}, error) {
-		return loadMixedMachiaza(context.Background(), db)
+	c := &stmtCache{DB: db}
+	return &DB{db: c, mixedMachiaza: sync.OnceValues(func() (map[string]struct{}, error) {
+		return loadMixedMachiaza(context.Background(), c)
 	})}
 }
 
 // queryRows scans every row of query with scanFn; limit only sizes the slice.
-func queryRows[T any](ctx context.Context, db *sql.DB, query string, args []any, limit int, scanFn func(*sql.Rows) (T, error)) ([]T, error) {
+func queryRows[T any](ctx context.Context, db *stmtCache, query string, args []any, limit int, scanFn func(*sql.Rows) (T, error)) ([]T, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func queryRows[T any](ctx context.Context, db *sql.DB, query string, args []any,
 }
 
 // queryOne scans one row with scanFn, returning nil without error if none matches.
-func queryOne[T any](ctx context.Context, db *sql.DB, query string, args []any, scanFn func(*sql.Row) (T, error)) (*T, error) {
+func queryOne[T any](ctx context.Context, db *stmtCache, query string, args []any, scanFn func(*sql.Row) (T, error)) (*T, error) {
 	row := db.QueryRowContext(ctx, query, args...)
 	result, err := scanFn(row)
 	if err != nil {

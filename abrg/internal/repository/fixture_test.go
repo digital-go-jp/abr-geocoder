@@ -402,12 +402,15 @@ func TestBasicByAddressQueryUsesIndex(t *testing.T) {
 		t.Fatalf("create indexes: %v", err)
 	}
 
-	var key, plan string
-	if err := repo.db.QueryRowContext(ctx, "EXPLAIN ANALYZE "+basicByAddressQuery, "町12").Scan(&key, &plan); err != nil {
-		t.Fatalf("explain %s: %v", basicByAddressQuery, err)
-	}
-	if !strings.Contains(plan, "Index Scan") {
-		t.Errorf("plan has no index scan:\n%s", plan)
+	// The second address runs on the statement prepared for the first.
+	for _, addr := range []string{"町12", "町9876"} {
+		var key, plan string
+		if err := repo.db.QueryRowContext(ctx, "EXPLAIN ANALYZE "+basicByAddressQuery, addr).Scan(&key, &plan); err != nil {
+			t.Fatalf("explain %s: %v", basicByAddressQuery, err)
+		}
+		if !strings.Contains(plan, "Index Scan") {
+			t.Errorf("plan for %q has no index scan:\n%s", addr, plan)
+		}
 	}
 }
 
