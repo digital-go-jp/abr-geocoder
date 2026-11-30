@@ -87,3 +87,18 @@ func BenchmarkCityPrefixMapLookup(b *testing.B) {
 		m.lookup("大阪市北区梅田")
 	}
 }
+
+// 東村 (Okinawa) is a prefix of 東村山市 (Tokyo). The longer name must win
+// whatever order the map yields the names in.
+func TestCityPrefixMapLookup_LongestName(t *testing.T) {
+	codes := map[string]string{"東村": "47", "東村山市": "13"}
+	for range 200 {
+		m := buildCityPrefixMap(codes)
+		if got := m.lookup("東村山市本町2"); got != "13" {
+			t.Fatalf("lookup(東村山市本町2) = %q, want 13", got)
+		}
+		if got := m.lookup("東村字平良"); got != "47" {
+			t.Fatalf("lookup(東村字平良) = %q, want 47", got)
+		}
+	}
+}
