@@ -35,14 +35,14 @@ var (
 	banGoWithRoomNum = regexp.MustCompile(`(\d+)番(\d+(?:-\d+)*)号(\d)`)
 	// banNo handles: N番の/ノM -> N-M
 	banNo = regexp.MustCompile(`(\d+)番[のノ](\d+)`)
+	// banNoBuilding handles: N番の/ノM+building -> N-M building
+	banNoBuilding = regexp.MustCompile(`(\d+)番[のノ](\d+)(` + buildingStart + `)`)
 	// banNoGo handles: N番MのO号 -> N-M-O
 	banNoGo = regexp.MustCompile(`(\d+)番(\d+)[のノ](\d+)号`)
 	// banTou handles: N番M棟 -> N M棟
 	banTou = regexp.MustCompile(`(\d+)番(\d+)棟`)
 	// banWithHyphenBuilding handles: N番M-P[building] -> N-M-P [building].
-	// A building name starts with a non-ASCII character other than a unit
-	// marker, so 9室, 9A室 and 9番館 stay with the number they belong to.
-	banWithHyphenBuilding = regexp.MustCompile(`(\d+)番(\d+)((?:-\d+)+)([^\x00-\x7F室号階棟番館])`)
+	banWithHyphenBuilding = regexp.MustCompile(`(\d+)番(\d+)((?:-\d+)+)(` + buildingStart + `)`)
 	// banWithHyphenNumeric handles: N番M-[numeric] -> N-M-[numeric]
 	banWithHyphenNumeric = regexp.MustCompile(`(\d+)番(\d+)(-\d+)`)
 	// banWithHyphenAlphanumeric handles: N番M-[alphanumeric] -> N-M -[alphanumeric]
@@ -74,6 +74,8 @@ var (
 	banchiGo = regexp.MustCompile(`(\d+)番地(\d+)号`)
 	// banchiNo handles: N番地の/ノM -> N-M
 	banchiNo = regexp.MustCompile(`(\d+)番地[のノ](\d+)`)
+	// banchiNoBuilding handles: N番地の/ノM+building -> N-M building
+	banchiNoBuilding = regexp.MustCompile(`(\d+)番地[のノ](\d+)(` + buildingStart + `)`)
 	// banchiNoGo handles: N番地の/ノM号 -> N-M
 	banchiNoGo = regexp.MustCompile(`(\d+)番地[のノ](\d+)号`)
 	// banchiHyphenGo handles: N番地-M号 -> N-M
@@ -100,6 +102,11 @@ var (
 	// banchiBranchEnd handles: N番地X (at end) -> N-X, same single character.
 	banchiBranchEnd = regexp.MustCompile(`(\d+)番地([` + branchChars + `])$`)
 )
+
+// buildingStart matches the first character of a building name after a number.
+// It is a non-ASCII character other than a unit marker,
+// so 9室, 9A室 and 9番館 stay with the number they belong to.
+const buildingStart = `[^\x00-\x7F室号階棟番館]`
 
 // branchChars are the characters ABR writes a parcel branch number in: the
 // iroha, which an address spells in either kana at this point in the pipeline,
@@ -299,6 +306,7 @@ var illegalBanchiRules = []ReplaceRule{
 // banchiRules convert 番地 lot numbers to hyphens.
 var banchiRules = []ReplaceRule{
 	{banchiNoGo, "${1}-${2}"},                  // N番地の/ノM号 → N-M
+	{banchiNoBuilding, "${1}-${2} ${3}"},       // N番地の/ノM+建物名 → N-M 建物名
 	{banchiNo, "${1}-${2}"},                    // N番地の/ノM → N-M
 	{banchiBranchWithNo, "${1}-${2}${3}"},      // N番地の/ノX（枝番1文字） → N-X
 	{banchiBranchEnd, "${1}-${2}"},             // N番地X（枝番1文字・末尾） → N-X
@@ -474,6 +482,7 @@ func processBan(s string, plainBan bool) string {
 
 	// N番の/ノN patterns
 	if strings.Contains(s, "番の") || strings.Contains(s, "番ノ") {
+		s = banNoBuilding.ReplaceAllString(s, "${1}-${2} ${3}")
 		s = banNo.ReplaceAllString(s, "${1}-${2}")
 	}
 
