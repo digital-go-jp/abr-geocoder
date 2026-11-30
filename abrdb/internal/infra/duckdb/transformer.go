@@ -134,8 +134,8 @@ func convertFullWidthNumbers(col string) string {
 	return fmt.Sprintf(
 		"translate(%s, '%s', '%s')",
 		col,
-		escapeSQLLiteral(fullWidthCharSet),
-		escapeSQLLiteral(halfWidthCharSet),
+		db.SqlEscape(fullWidthCharSet),
+		db.SqlEscape(halfWidthCharSet),
 	)
 }
 
@@ -143,8 +143,3 @@ const (
 	fullWidthCharSet = "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ！＂＃＄％＆＇（）＊＋，－．／：；＜＝＞？＠［＼］＾＿｀｛｜｝～"
 	halfWidthCharSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 )
-
-// escapeSQLLiteral escapes quotes and backslashes for embedding into SQL string literals.
-func escapeSQLLiteral(s string) string {
-	return db.SqlEscape(strings.ReplaceAll(s, "\\", "\\\\"))
-}

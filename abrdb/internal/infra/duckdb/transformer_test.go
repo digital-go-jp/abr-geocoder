@@ -3,6 +3,8 @@ package duckdb
 import (
 	"strings"
 	"testing"
+
+	"github.com/digital-go-jp/abr-geocoder/common/duck"
 )
 
 func TestAlias(t *testing.T) {
@@ -42,83 +44,43 @@ func TestAlias(t *testing.T) {
 	}
 }
 
-func TestEscapeSQLLiteral(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "no escape needed",
-			input:    "hello",
-			expected: "hello",
-		},
-		{
-			name:     "single quote",
-			input:    "it's",
-			expected: "it''s",
-		},
-		{
-			name:     "multiple single quotes",
-			input:    "it's John's",
-			expected: "it''s John''s",
-		},
-		{
-			name:     "backslash",
-			input:    "path\\to\\file",
-			expected: "path\\\\to\\\\file",
-		},
-		{
-			name:     "mixed special chars",
-			input:    "it's a\\path",
-			expected: "it''s a\\\\path",
-		},
-		{
-			name:     "empty string",
-			input:    "",
-			expected: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := escapeSQLLiteral(tt.input)
-			if got != tt.expected {
-				t.Errorf("escapeSQLLiteral(%q) = %q, want %q", tt.input, got, tt.expected)
-			}
-		})
-	}
-}
-
+// TestConvertFullWidthNumbers runs the generated expression in DuckDB.
+// The expected values come from Unicode, where U+FF01-U+FF5E are U+0021-U+007E
+// shifted by 0xFEE0, not from the tables the expression embeds.
 func TestConvertFullWidthNumbers(t *testing.T) {
-	tests := []struct {
-		name string
-		col  string
-	}{
-		{
-			name: "simple column",
-			col:  "chome",
-		},
-		{
-			name: "aliased column",
-			col:  "t.chome",
-		},
+	var fullWidth, halfWidth strings.Builder
+	for r := rune('!'); r <= '~'; r++ {
+		halfWidth.WriteRune(r)
+		fullWidth.WriteRune(r + 0xFEE0)
 	}
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "every full-width ASCII character", input: fullWidth.String(), want: halfWidth.String()},
+		{name: "underscore", input: "大字萩＿", want: "大字萩_"},
+		{name: "square brackets", input: "中立売通［烏丸西入］", want: "中立売通[烏丸西入]"},
+		{name: "wave dash and digits", input: "字国見（２３～２９８番地）", want: "字国見(23~298番地)"},
+		{name: "no full-width characters", input: "旭ケ丘1丁目", want: "旭ケ丘1丁目"},
+	}
+
+	d, err := duck.Open("")
+	if err != nil {
+		t.Fatalf("open duckdb: %v", err)
+	}
+	defer func() { _ = d.Close() }()
+	query := "SELECT " + convertFullWidthNumbers("v") + " FROM (SELECT ?::VARCHAR AS v)"
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := convertFullWidthNumbers(tt.col)
-			// Verify it contains the translate function with the column
-			if !strings.Contains(got, "translate("+tt.col) {
-				t.Errorf("convertFullWidthNumbers(%q) should contain translate(%s, got %q", tt.col, tt.col, got)
+			var got string
+			if err := d.QueryRowContext(t.Context(), query, tt.input).Scan(&got); err != nil {
+				t.Fatalf("query: %v", err)
 			}
-			// Verify it contains full-width numbers
-			if !strings.Contains(got, "０１２３４５６７８９") {
-				t.Errorf("convertFullWidthNumbers(%q) should contain full-width numbers, got %q", tt.col, got)
-			}
-			// Verify it contains half-width numbers
-			if !strings.Contains(got, "0123456789") {
-				t.Errorf("convertFullWidthNumbers(%q) should contain half-width numbers, got %q", tt.col, got)
+			if got != tt.want {
+				t.Errorf("convertFullWidthNumbers(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}
