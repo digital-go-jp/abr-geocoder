@@ -57,7 +57,7 @@ func TestIssue434(t *testing.T) {
 			query:                query("東京都多摩市貝取１４９３番地の１シャロンパーク多摩・永山５０７", model.CategoryBasic),
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "東京都多摩市貝取",
-			wantUnmatchedAddress: []string{"1493-1シャロンパーク多摩・永山507"},
+			wantUnmatchedAddress: []string{"1493-1", "シャロンパーク多摩・永山507"},
 			wantStructured:       map[string]any{FieldOazaCho: "貝取"},
 		},
 		{

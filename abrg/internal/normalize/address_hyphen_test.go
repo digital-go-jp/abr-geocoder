@@ -9,6 +9,36 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 		expected string
 		changed  bool
 	}{
+		{
+			name:     "番の+建物名",
+			input:    "西初石2丁目926番の3プライムガーデン初石615",
+			expected: "西初石2丁目926-3 プライムガーデン初石615",
+			changed:  true,
+		},
+		{
+			name:     "番地の+建物名",
+			input:    "字新川440番地の7グリーンハイツ川花3-F",
+			expected: "字新川440-7 グリーンハイツ川花3-F",
+			changed:  true,
+		},
+		{
+			name:     "番地ノ+建物名",
+			input:    "字新川440番地ノ7グリーンハイツ川花3-F",
+			expected: "字新川440-7 グリーンハイツ川花3-F",
+			changed:  true,
+		},
+		{
+			name:     "番地の+枝番の続き",
+			input:    "字新川440番地の7-2",
+			expected: "字新川440-7-2",
+			changed:  true,
+		},
+		{
+			name:     "番の+階",
+			input:    "西初石2丁目926番の3階",
+			expected: "西初石2丁目926-3階",
+			changed:  true,
+		},
 		// banchi/ - 番地パターン
 		{
 			name:     "banchi/N番地N号_基本",
