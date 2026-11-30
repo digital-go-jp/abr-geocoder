@@ -46,7 +46,7 @@ func (n *Impl) fuzzyMatchAllowsTwoStage(nctx *normalizeContext) (allowed bool, p
 		return false, ""
 	}
 	// A number left between the chome and the number section belongs to
-	// something else (1光栄荘:8, 601番地:2), so what follows is not the lot.
+	// something else (1光栄荘:8), so what follows is not the lot.
 	if strings.ContainsAny(nctx.Input.SearchAddr.AfterChome, "0123456789") {
 		return false, ""
 	}

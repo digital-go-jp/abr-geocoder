@@ -65,6 +65,18 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			changed:  true,
 		},
 		{
+			name:     "banchi/N番地M-建物名",
+			input:    "18番地11-レクセルマンション船橋303号",
+			expected: "18-11 -レクセルマンション船橋303号",
+			changed:  true,
+		},
+		{
+			name:     "banchi/N番地M-英字の建物名",
+			input:    "6番地11-Gポイントビル6階",
+			expected: "6-11 -Gポイントビル6階",
+			changed:  true,
+		},
+		{
 			name:     "banchi/N番地のN_ひらがな",
 			input:    "1番地の2",
 			expected: "1-2",
@@ -452,6 +464,12 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			name:     "bancho/三番町N+建物名",
 			input:    "東京都千代田区三番町12大妻女子大学",
 			expected: "東京都千代田区三番町12 大妻女子大学",
+			changed:  true,
+		},
+		{
+			name:     "bancho/二番町N番地M-建物名",
+			input:    "東京都千代田区二番町1番地2-番町ハイム404号室",
+			expected: "東京都千代田区二番町1-2 -番町ハイム404号室",
 			changed:  true,
 		},
 		{
