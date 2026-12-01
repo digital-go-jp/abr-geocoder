@@ -26,8 +26,9 @@ type MatchedResult struct {
 	StructuredAddress StructuredAddress `json:"structured_address"`
 	// Coordinates for geocoding (lon, lat) - internal use only, not exposed in normalize API response
 	Coordinates []float64 `json:"-"`
-	// Machiaza is set only for basic results, which are the ones the matcher
-	// can run a second-stage search from.
+	// Machiaza describes the machiaza of the result.
+	// The counts are set only for basic results, which are the ones the matcher can run a second-stage search from.
+	// Names is also set for the residential and parcel results found under a basic result.
 	Machiaza MachiazaData `json:"-"`
 }
 

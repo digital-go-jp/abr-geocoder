@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
@@ -68,6 +70,36 @@ func compareNullLast(a, b *string) int {
 	return strings.Compare(*a, *b)
 }
 
+// ChomeName returns the chome of a machiaza as ABR writes it.
+// It returns nil when the cache has no such machiaza or the machiaza has no chome.
+func (r *DB) ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error) {
+	var chome string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT chome FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ? AND chome IS NOT NULL LIMIT 1",
+		lgCode, machiazaID,
+	).Scan(&chome)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("chome name lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
+	}
+	return &chome, nil
+}
+
+// narrowASCII returns s with full-width ASCII narrowed.
+// It returns s itself when nothing changes.
+func narrowASCII(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	narrowed := char.NarrowASCII(*s)
+	if narrowed == *s {
+		return s
+	}
+	return &narrowed
+}
+
 // scanBasicResultRow scans a row matching basicColumns into a BasicResult.
 func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	var (
@@ -88,6 +120,13 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	); err != nil {
 		return BasicResult{}, err
 	}
+	abrNames := model.MachiazaNames{
+		KyotoSt:      scanOpt(kyotoSt),
+		OazaCho:      scanOpt(oazaCho),
+		Chome:        scanOpt(chome),
+		Koaza:        scanOpt(koaza),
+		MachiazaDist: scanOpt(machiazaDist),
+	}
 	return BasicResult{
 		NormalizedAddress: scanStr(stdAddr),
 		LgCode:            scanStr(lgCode),
@@ -97,11 +136,12 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 		County:            scanOpt(county),
 		City:              scanStr(city),
 		Ward:              scanOpt(ward),
-		KyotoSt:           scanOpt(kyotoSt),
-		OazaCho:           scanOpt(oazaCho),
-		Chome:             scanOpt(chome),
-		Koaza:             scanOpt(koaza),
-		MachiazaDist:      scanOpt(machiazaDist),
+		KyotoSt:           narrowASCII(abrNames.KyotoSt),
+		OazaCho:           narrowASCII(abrNames.OazaCho),
+		Chome:             narrowASCII(abrNames.Chome),
+		Koaza:             narrowASCII(abrNames.Koaza),
+		MachiazaDist:      narrowASCII(abrNames.MachiazaDist),
+		ABRNames:          abrNames,
 		HasChome:          hasChome.Valid && hasChome.Bool,
 		ParcelCount:       int(parcelCount.Int64),
 		RsdtdspCount:      int(rsdtdspCount.Int64),

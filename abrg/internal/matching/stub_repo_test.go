@@ -152,6 +152,26 @@ func (s *stubRepo) FindResidentialBestMatch(_ context.Context, lgCode, machiazaI
 	return s.rsdtByKey[key], nil
 }
 
+// ChomeName answers from the basic rows, as the cache holds one table for both.
+func (s *stubRepo) ChomeName(_ context.Context, lgCode, machiazaID string) (*string, error) {
+	s.record("ChomeName(%s|%s)", lgCode, machiazaID)
+	if err := s.injected("ChomeName"); err != nil {
+		return nil, err
+	}
+	for _, rows := range s.basicByAddr {
+		for _, r := range rows {
+			if r.LgCode != lgCode || r.MachiazaID != machiazaID || r.Chome == nil {
+				continue
+			}
+			if r.ABRNames.Chome != nil {
+				return r.ABRNames.Chome, nil
+			}
+			return r.Chome, nil
+		}
+	}
+	return nil, nil
+}
+
 func (s *stubRepo) FindParcelExact(_ context.Context, lgCode, machiazaID string, f repository.ParcelFilter) (*repository.ParcelResult, error) {
 	key := strings.Join([]string{lgCode, machiazaID, f.PrcNum1, f.PrcNum2, f.PrcNum3}, "|")
 	s.record("FindParcelExact(%s)", key)
@@ -205,6 +225,8 @@ func newStubRepo() *stubRepo {
 	maihama2 := repository.BasicResult{
 		NormalizedAddress: "浦安市舞浜2@", LgCode: "122271", MachiazaID: "0018002",
 		RsdtAddrFlg: new("1"), Pref: "千葉県", City: "浦安市", OazaCho: new("舞浜"), Chome: new("2丁目"),
+		// ABR writes this chome with a full-width digit, which the response keeps.
+		ABRNames: model.MachiazaNames{OazaCho: new("舞浜"), Chome: new("２丁目")},
 		HasChome: true, ParcelCount: 710, RsdtdspCount: 766, Lon: new(139.882568), Lat: new(35.641823),
 	}
 	nishishinjuku2 := repository.BasicResult{
@@ -401,7 +423,7 @@ func TestMatch_StubRepo(t *testing.T) {
 		{
 			// tryChomeSearch: base machiaza has has_chome=true, chome record found.
 			name: "basic chome search", address: "千葉県浦安市舞浜2", category: model.CategoryBasic,
-			wantJSON: `[{"matched_address":"千葉県浦安市舞浜2丁目","unmatched_address":null,"match_level":"machiaza_detail","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":null,"rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"2丁目","koaza":null,"machiaza_dist":null,"blk_num":null,"rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
+			wantJSON: `[{"matched_address":"千葉県浦安市舞浜２丁目","unmatched_address":null,"match_level":"machiaza_detail","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":null,"rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"２丁目","koaza":null,"machiaza_dist":null,"blk_num":null,"rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
 		},
 		{
 			// two-stage residential with chome-adjusted machiaza_id (0018000 → 0018002).
@@ -409,8 +431,9 @@ func TestMatch_StubRepo(t *testing.T) {
 			wantCalls: []string{
 				`FindBasicByAddress("浦安市舞浜", pref="12", limit=5)`,
 				`FindResidentialBestMatch(122271|0018002|11||)`,
+				`ChomeName(122271|0018002)`,
 			},
-			wantJSON: `[{"matched_address":"千葉県浦安市舞浜2丁目11","unmatched_address":null,"match_level":"rsdtdsp_blk","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":"011","rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"2丁目","koaza":null,"machiaza_dist":null,"blk_num":"11","rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
+			wantJSON: `[{"matched_address":"千葉県浦安市舞浜２丁目11","unmatched_address":null,"match_level":"rsdtdsp_blk","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":"011","rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"２丁目","koaza":null,"machiaza_dist":null,"blk_num":"11","rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
 		},
 		{
 			// two-stage parcel: chome-adjusted attempt misses, plain 2-11 hits.
@@ -426,7 +449,7 @@ func TestMatch_StubRepo(t *testing.T) {
 		{
 			// category=all: residential blk beats parcel in sortAndLimitResults.
 			name: "all prefers residential over parcel", address: "千葉県浦安市舞浜2-11", category: model.CategoryAll,
-			wantJSON: `[{"matched_address":"千葉県浦安市舞浜2丁目11","unmatched_address":null,"match_level":"rsdtdsp_blk","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":"011","rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"2丁目","koaza":null,"machiaza_dist":null,"blk_num":"11","rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
+			wantJSON: `[{"matched_address":"千葉県浦安市舞浜２丁目11","unmatched_address":null,"match_level":"rsdtdsp_blk","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018002","rsdt_addr_flg":"1","blk_id":"011","rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":"２丁目","koaza":null,"machiaza_dist":null,"blk_num":"11","rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}]`,
 		},
 		{
 			// searchParcel base-machiaza fallback: the parcel is found under the

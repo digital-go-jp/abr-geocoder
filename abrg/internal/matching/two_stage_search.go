@@ -16,6 +16,7 @@ import (
 type residentialParcelQuerier interface {
 	FindResidentialBestMatch(ctx context.Context, lgCode, machiazaID string, filter repository.ResidentialFilter) (*repository.ResidentialBestResult, error)
 	FindParcelExact(ctx context.Context, lgCode, machiazaID string, filter repository.ParcelFilter) (*repository.ParcelResult, error)
+	ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error)
 }
 
 // twoStageSearch performs 2-stage address normalization.
@@ -117,6 +118,24 @@ func (s *twoStageSearch) searchResidential(ctx context.Context, lgCode, machiaza
 	}
 
 	return &result, nil
+}
+
+// setChomeName gives result the chome name of the machiaza it was found under.
+// When the cache names no chome for that machiaza, the name is built from the chome number.
+func (s *twoStageSearch) setChomeName(ctx context.Context, result *model.MatchedResult, parsed parsedAddress) error {
+	abr, err := s.repo.ChomeName(ctx, derefString(result.IDs.LgCode), derefString(result.IDs.MachiazaID))
+	if err != nil {
+		return fmt.Errorf("chome name search: %w", err)
+	}
+	if abr == nil {
+		chome := parsed.Chome + "丁目"
+		result.StructuredAddress.Chome = &chome
+		return nil
+	}
+	chome := char.NarrowASCII(*abr)
+	result.StructuredAddress.Chome = &chome
+	result.Machiaza.Names.Chome = abr
+	return nil
 }
 
 // parcelPrefixFor returns the prefix to try in front of the parcel number: the
@@ -296,12 +315,13 @@ func (s *twoStageSearch) normalizeWithBasic(
 
 	// Merge basic address info from basicResults (avoids redundant DB queries)
 	result.StructuredAddress.MergeFrom(&basic.StructuredAddress)
+	result.Machiaza.Names = basic.Machiaza.Names
 
-	// For residential search, extract chome from searchAddr if present (e.g., "舞浜2@:11" -> "2丁目")
-	if category == model.CategoryResidential && result.StructuredAddress.Chome == nil {
-		if parsed.HasChome && parsed.Chome != "" {
-			chome := parsed.Chome + "丁目"
-			result.StructuredAddress.Chome = &chome
+	// The residence may sit under a chome the basic result does not name:
+	// "舞浜2@:11" matches 舞浜 and finds block 11 under 舞浜２丁目.
+	if category == model.CategoryResidential && result.StructuredAddress.Chome == nil && parsed.HasChome && parsed.Chome != "" {
+		if err := s.setChomeName(ctx, result, parsed); err != nil {
+			return nil, err
 		}
 	}
 

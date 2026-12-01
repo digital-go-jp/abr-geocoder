@@ -20,7 +20,7 @@ func TestCorpusInputs(t *testing.T) {
 			name:                 "chome followed by hyphen and building",
 			query:                query("北海道札幌市中央区南三条東３丁目－８ラフィネタワー２１０２", model.CategoryAll),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道札幌市中央区南3条東3丁目",
+			wantMatchedAddress:   "北海道札幌市中央区南３条東３丁目",
 			wantUnmatchedAddress: []string{"-8ラフィネタワー2102"},
 		},
 		{
@@ -29,7 +29,7 @@ func TestCorpusInputs(t *testing.T) {
 			name:               "trailing hyphen after chome number",
 			query:              query("千葉県浦安市舞浜2-", model.CategoryAll),
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "千葉県浦安市舞浜2丁目",
+			wantMatchedAddress: "千葉県浦安市舞浜２丁目",
 		},
 		{
 			// The town is looked up under the city corrected from ●木市.
@@ -86,7 +86,7 @@ func TestCorpusInputs(t *testing.T) {
 				name:               "town under corrected city " + string(category),
 				query:              query("北海道上川郡鷹栖村10線3号", category),
 				wantMatchLevel:     model.MatchLevelMachiazaDetail,
-				wantMatchedAddress: "北海道上川郡鷹栖町10線3号",
+				wantMatchedAddress: "北海道上川郡鷹栖町１０線３号",
 			},
 		)
 	}

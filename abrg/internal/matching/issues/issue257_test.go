@@ -71,11 +71,11 @@ func TestIssue257(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "東京都江東区亀戸2丁目",
+			wantMatchedAddress:   "東京都江東区亀戸２丁目",
 			wantUnmatchedAddress: []string{"22-17"},
 			wantStructured: map[string]any{
 				FieldOazaCho: "亀戸",
-				FieldChome:   "2丁目",
+				FieldChome:   "２丁目",
 			},
 		},
 	})
