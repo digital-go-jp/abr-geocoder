@@ -3128,7 +3128,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// 丁目ではなく「丁」
-			// 「西2丁」を認識、街区止まり（住居番号未マッチ）
+			// lg_code=271411 machiaza_id=0022002
 			name: "jat075 [堺市堺区宿院町西2丁1番1号]",
 			query: model.MatchQuery{
 				Address:  "堺市堺区宿院町西2丁1番1号",
@@ -3136,8 +3136,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Pref:     "all",
 				Limit:    1,
 			},
-			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "大阪府堺市堺区宿院町西２丁1",
+			wantMatchLevel:       model.MatchLevelResidentialDetail,
+			wantMatchedAddress:   "大阪府堺市堺区宿院町西２丁1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "大阪府",
@@ -3150,7 +3150,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"chome":         "２丁",
 				"koaza":         nil,
 				"blk_num":       "1",
-				"rsdt_num":      nil,
+				"rsdt_num":      "1",
 				"rsdt_num2":     nil,
 				"prc_num1":      nil,
 				"prc_num2":      nil,
