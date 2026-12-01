@@ -2858,7 +2858,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "千葉県浦安市舞浜2丁目11",
+			wantMatchedAddress:   "千葉県浦安市舞浜２丁目11",
 			wantUnmatchedAddress: []string{"ディズニーアンバサダーホテル"},
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
@@ -2868,7 +2868,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "舞浜",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "11",
 				"rsdt_num":      nil,

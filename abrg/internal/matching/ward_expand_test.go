@@ -56,6 +56,10 @@ func (failingQuerier) FindCityByAddress(context.Context, repository.CitySearchPa
 	return nil, errQueryFailed
 }
 
+func (failingQuerier) ChomeName(context.Context, string, string) (*string, error) {
+	return nil, errQueryFailed
+}
+
 func (failingQuerier) FindResidentialBestMatch(context.Context, string, string, repository.ResidentialFilter) (*repository.ResidentialBestResult, error) {
 	return nil, errQueryFailed
 }

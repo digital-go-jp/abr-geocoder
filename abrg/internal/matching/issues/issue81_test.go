@@ -54,7 +54,7 @@ func TestIssue81(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都港区虎ノ門3丁目1",
+			wantMatchedAddress:   "東京都港区虎ノ門３丁目1",
 			wantUnmatchedAddress: []string{"-9"},
 			wantStructured: map[string]any{
 				FieldPref:         "東京都",
@@ -64,7 +64,7 @@ func TestIssue81(t *testing.T) {
 				FieldMachiazaDist: nil,
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "虎ノ門",
-				FieldChome:        "3丁目",
+				FieldChome:        "３丁目",
 				FieldKoaza:        nil,
 				FieldBlkNum:       "1",
 				FieldRsdtNum:      nil,

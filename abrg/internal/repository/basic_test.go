@@ -130,3 +130,38 @@ func TestFindBasicByAddress_NarrowsNames(t *testing.T) {
 		t.Errorf("Machiaza.Names.Chome = %q, want ２丁目", strVal(got.Chome))
 	}
 }
+
+func TestChomeName(t *testing.T) {
+	repo := newFixtureRepo(t)
+	ctx := t.Context()
+	if _, err := repo.db.ExecContext(ctx, `INSERT INTO cache_machiaza
+		(pref_code, lg_code, machiaza_id, rsdt_addr_flg, pref, county, city, ward,
+		 kyoto_st, oaza_cho, chome, koaza, machiaza_dist, wake_num_flg,
+		 normalized_address, has_chome, parcel_count, rsdtdsp_count, lon, lat)
+		VALUES (27, '271420', '0004003', 1, '大阪府', NULL, '堺市', '中区',
+		 NULL, '深阪', '３丁', NULL, NULL, 0,
+		 '堺市中区深阪3丁', TRUE, 0, 774, NULL, NULL)`); err != nil {
+		t.Fatalf("insert fixture: %v", err)
+	}
+
+	tests := []struct {
+		name               string
+		lgCode, machiazaID string
+		want               *string
+	}{
+		{name: "the ABR form of the chome", lgCode: "271420", machiazaID: "0004003", want: new("３丁")},
+		{name: "a machiaza without a chome", lgCode: "131016", machiazaID: "0001000", want: nil},
+		{name: "no such machiaza", lgCode: "271420", machiazaID: "0004009", want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := repo.ChomeName(ctx, tt.lgCode, tt.machiazaID)
+			if err != nil {
+				t.Fatalf("ChomeName() error = %v", err)
+			}
+			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+				t.Errorf("ChomeName() = %q, want %q", strVal(got), strVal(tt.want))
+			}
+		})
+	}
+}

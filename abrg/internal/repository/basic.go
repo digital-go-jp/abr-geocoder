@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -67,6 +68,23 @@ func compareNullLast(a, b *string) int {
 		return -1
 	}
 	return strings.Compare(*a, *b)
+}
+
+// ChomeName returns the chome of a machiaza as ABR writes it.
+// It returns nil when the cache has no such machiaza or the machiaza has no chome.
+func (r *DB) ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error) {
+	var chome string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT chome FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ? AND chome IS NOT NULL LIMIT 1",
+		lgCode, machiazaID,
+	).Scan(&chome)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("chome name lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
+	}
+	return &chome, nil
 }
 
 // narrowASCII returns s with full-width ASCII narrowed.

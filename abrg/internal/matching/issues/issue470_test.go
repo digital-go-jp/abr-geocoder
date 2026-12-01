@@ -62,5 +62,33 @@ func TestIssue470(t *testing.T) {
 			wantUnmatchedAddress: nil,
 			wantStructured:       map[string]any{FieldOazaCho: "大字萩＿"},
 		},
+		{
+			// lg_code=122271 has 舞浜 without a chome (machiaza_id=0018000) and 舞浜２丁目 (machiaza_id=0018002).
+			// The hyphen form reaches the block through the row without a chome.
+			name:                 "issue470-6 [千葉県浦安市舞浜2-11] chome read from the hyphen form",
+			query:                query("千葉県浦安市舞浜2-11"),
+			wantMatchLevel:       model.MatchLevelResidentialBlock,
+			wantMatchedAddress:   "千葉県浦安市舞浜２丁目11",
+			wantUnmatchedAddress: nil,
+			wantStructured:       map[string]any{FieldChome: "２丁目", FieldBlkNum: "11"},
+		},
+		{
+			// lg_code=032026 machiaza_id=0032002 is 小山田二丁目.
+			name:                 "issue470-7 [岩手県宮古市小山田2-1] kanji chome read from the hyphen form",
+			query:                query("岩手県宮古市小山田2-1"),
+			wantMatchLevel:       model.MatchLevelResidentialBlock,
+			wantMatchedAddress:   "岩手県宮古市小山田二丁目1",
+			wantUnmatchedAddress: nil,
+			wantStructured:       map[string]any{FieldChome: "二丁目", FieldBlkNum: "1"},
+		},
+		{
+			// lg_code=271420 machiaza_id=0004003 is 深阪３丁, a chome ABR writes without 目.
+			name:                 "issue470-8 [大阪府堺市中区深阪3-1-1] chome written 丁 read from the hyphen form",
+			query:                query("大阪府堺市中区深阪3-1-1"),
+			wantMatchLevel:       model.MatchLevelResidentialDetail,
+			wantMatchedAddress:   "大阪府堺市中区深阪３丁1-1",
+			wantUnmatchedAddress: nil,
+			wantStructured:       map[string]any{FieldChome: "３丁", FieldBlkNum: "1", FieldRsdtNum: "1"},
+		},
 	})
 }
