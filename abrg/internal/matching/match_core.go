@@ -30,6 +30,9 @@ func (n *Impl) Match(ctx context.Context, query model.MatchQuery) (*model.MatchR
 	if err != nil {
 		return nil, err
 	}
+	for i := range results {
+		results[i].RestoreABRNames()
+	}
 
 	return &model.MatchResponse{
 		Type:  "MatchResult",

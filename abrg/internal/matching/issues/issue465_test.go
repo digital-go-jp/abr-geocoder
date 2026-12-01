@@ -30,7 +30,7 @@ func TestIssue465(t *testing.T) {
 			name:                 "issue465-1 [千葉県船橋市市場三丁目１８番地１１－レクセルマンション船橋３０３号] residence written with 番地",
 			query:                query("千葉県船橋市市場三丁目１８番地１１－レクセルマンション船橋３０３号"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "千葉県船橋市市場3丁目",
+			wantMatchedAddress:   "千葉県船橋市市場３丁目",
 			wantUnmatchedAddress: []string{"18-11", "-レクセルマンション船橋303号"},
 		},
 		{
@@ -38,7 +38,7 @@ func TestIssue465(t *testing.T) {
 			name:                 "issue465-2 [東京都東大和市蔵敷一丁目４４３番地３－小嶋荘２０７号] lot",
 			query:                query("東京都東大和市蔵敷一丁目４４３番地３－小嶋荘２０７号"),
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "東京都東大和市蔵敷1丁目443-3",
+			wantMatchedAddress:   "東京都東大和市蔵敷１丁目443-3",
 			wantUnmatchedAddress: []string{"-小嶋荘207号"},
 		},
 		{
@@ -62,7 +62,7 @@ func TestIssue465(t *testing.T) {
 			name:                 "issue465-5 [埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９] floor after hyphen",
 			query:                query("埼玉県さいたま市大宮区北袋町１丁目６０１番地２－Ｆ１０６９"),
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "埼玉県さいたま市大宮区北袋町1丁目601-2",
+			wantMatchedAddress:   "埼玉県さいたま市大宮区北袋町１丁目601-2",
 			wantUnmatchedAddress: []string{"-F1069"},
 		},
 	})

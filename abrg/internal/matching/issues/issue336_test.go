@@ -96,13 +96,13 @@ func TestIssue336(t *testing.T) {
 			name:               "issue336-6 [北海道札幌市中央区大通東3丁目1クリーンリバー大通り506] katakana before a room number",
 			query:              query("北海道札幌市中央区大通東3丁目1クリーンリバー大通り506"),
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "北海道札幌市中央区大通東3丁目",
+			wantMatchedAddress: "北海道札幌市中央区大通東３丁目",
 			wantStructured: map[string]any{
 				FieldPref:    "北海道",
 				FieldCity:    "札幌市",
 				FieldWard:    "中央区",
 				FieldOazaCho: "大通東",
-				FieldChome:   "3丁目",
+				FieldChome:   "３丁目",
 			},
 		},
 	})

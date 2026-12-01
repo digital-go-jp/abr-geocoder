@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/digital-go-jp/abr-geocoder/common/db"
-
 	"github.com/digital-go-jp/abr-geocoder/abrdb/internal/schema"
 )
 
@@ -63,11 +61,7 @@ func (t *categoryTransformer) buildTransformSQL(hasPos bool, tn tableNames) stri
 func (t *categoryTransformer) selectBaseColumns(hasPos bool) []columnSpec {
 	specs := make([]columnSpec, len(t.categoryInfo.TextColumns))
 	for i, c := range t.categoryInfo.TextColumns {
-		src := alias(hasPos, c)
-		if t.categoryInfo.FullwidthColumns[c] {
-			src = convertFullWidthNumbers(src)
-		}
-		specs[i] = columnSpec{expr: src, alias: c}
+		specs[i] = columnSpec{expr: alias(hasPos, c), alias: c}
 	}
 	return specs
 }
@@ -129,17 +123,3 @@ func (t *categoryTransformer) buildJoinCondition() string {
 	}
 	return " ON " + strings.Join(conditions, " AND ")
 }
-
-func convertFullWidthNumbers(col string) string {
-	return fmt.Sprintf(
-		"translate(%s, '%s', '%s')",
-		col,
-		db.SqlEscape(fullWidthCharSet),
-		db.SqlEscape(halfWidthCharSet),
-	)
-}
-
-const (
-	fullWidthCharSet = "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ！＂＃＄％＆＇（）＊＋，－．／：；＜＝＞？＠［＼］＾＿｀｛｜｝～"
-	halfWidthCharSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
-)

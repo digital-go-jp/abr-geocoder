@@ -25,9 +25,9 @@ func TestIssue408(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道上川郡鷹栖町10線3号",
+			wantMatchedAddress:   "北海道上川郡鷹栖町１０線３号",
 			wantUnmatchedAddress: nil,
-			wantStructured:       map[string]any{FieldCity: "鷹栖町", FieldOazaCho: "10線", FieldKoaza: "3号"},
+			wantStructured:       map[string]any{FieldCity: "鷹栖町", FieldOazaCho: "１０線", FieldKoaza: "３号"},
 		})
 	}
 	for _, category := range []model.Category{model.CategoryBasic, model.CategoryAll} {
@@ -47,7 +47,7 @@ func TestIssue408(t *testing.T) {
 				FieldCity:    "熊本市",
 				FieldWard:    "西区",
 				FieldOazaCho: "上熊本",
-				FieldChome:   "1丁目",
+				FieldChome:   "１丁目",
 			},
 		})
 	}

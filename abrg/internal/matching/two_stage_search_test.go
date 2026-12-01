@@ -1,6 +1,7 @@
 package matching
 
 import (
+	"context"
 	"testing"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -244,6 +245,47 @@ func TestParcelPrefixFor(t *testing.T) {
 			}
 			if got := parcelPrefixFor(parseSearchAddr(tt.searchAddr), basic); got != tt.want {
 				t.Errorf("parcelPrefixFor(%q) = %q, want %q", tt.searchAddr, got, tt.want)
+			}
+		})
+	}
+}
+
+// chomeNameRepo answers ChomeName with a fixed name.
+type chomeNameRepo struct {
+	residentialParcelQuerier
+	name *string
+}
+
+func (r chomeNameRepo) ChomeName(context.Context, string, string) (*string, error) {
+	return r.name, nil
+}
+
+func TestSetChomeName(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	tests := []struct {
+		name         string
+		abr          *string
+		wantChome    string
+		wantABRChome string
+	}{
+		{name: "full-width digit", abr: strPtr("２丁目"), wantChome: "2丁目", wantABRChome: "２丁目"},
+		{name: "kanji digit", abr: strPtr("二丁目"), wantChome: "二丁目", wantABRChome: "二丁目"},
+		{name: "chome written 丁", abr: strPtr("３丁"), wantChome: "3丁", wantABRChome: "３丁"},
+		{name: "no chome in the cache: the name is built from the number", abr: nil, wantChome: "2丁目"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			search := newTwoStageSearch(chomeNameRepo{name: tt.abr})
+			result := model.MatchedResult{IDs: model.IDs{LgCode: strPtr("122271"), MachiazaID: strPtr("0018002")}}
+			if err := search.setChomeName(t.Context(), &result, parseSearchAddr("浦安市舞浜2@:11")); err != nil {
+				t.Fatalf("setChomeName() error = %v", err)
+			}
+			if got := derefString(result.StructuredAddress.Chome); got != tt.wantChome {
+				t.Errorf("Chome = %q, want %q", got, tt.wantChome)
+			}
+			if got := derefString(result.Machiaza.Names.Chome); got != tt.wantABRChome {
+				t.Errorf("Names.Chome = %q, want %q", got, tt.wantABRChome)
 			}
 		})
 	}
