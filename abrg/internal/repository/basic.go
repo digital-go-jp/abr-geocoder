@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
@@ -219,8 +218,8 @@ func extractChomeFilter(searchAddr string) (string, string) {
 	if digits == "" {
 		return "", ""
 	}
-	chomeNum, err := strconv.Atoi(digits)
-	if err != nil || chomeNum <= 0 || chomeNum > model.MaxChomeNumber {
+	chomeNum, ok := model.ParseChomeNumber(digits)
+	if !ok {
 		return "", ""
 	}
 	return " AND substr(machiaza_id, 5, 3) = ?", fmt.Sprintf("%03d", chomeNum)

@@ -45,6 +45,12 @@ const (
 	MaxChomeNumber = 100
 )
 
+// ParseChomeNumber returns the number digits writes and whether a chome can carry it.
+func ParseChomeNumber(digits string) (int, bool) {
+	n, err := strconv.Atoi(digits)
+	return n, err == nil && n > 0 && n <= MaxChomeNumber
+}
+
 // IsBaseMachiazaID reports whether id is a base-level machiaza ID, i.e. its
 // chome suffix is "000". IDs with an unexpected length count as base.
 func IsBaseMachiazaID(id string) bool {
