@@ -3,7 +3,6 @@ package matching
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
@@ -50,8 +49,8 @@ func adjustMachiazaIDForChome(machiazaID, chomeNum string) string {
 		return machiazaID
 	}
 
-	chome, err := strconv.Atoi(string(digits))
-	if err != nil || chome <= 0 || chome > model.MaxChomeNumber {
+	chome, ok := model.ParseChomeNumber(string(digits))
+	if !ok {
 		return machiazaID
 	}
 

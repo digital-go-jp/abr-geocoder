@@ -78,7 +78,7 @@ func convertColonToChome(parsed parsedAddress) parsedAddress {
 	}
 
 	firstNum := extractFirstNumber(parsed.Numbers[0])
-	if firstNum == "" {
+	if _, ok := model.ParseChomeNumber(firstNum); !ok {
 		return parsed
 	}
 

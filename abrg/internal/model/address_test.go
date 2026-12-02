@@ -409,3 +409,26 @@ func TestRestoreABRNames(t *testing.T) {
 		})
 	}
 }
+
+func TestParseChomeNumber(t *testing.T) {
+	tests := []struct {
+		digits string
+		want   int
+		wantOK bool
+	}{
+		{"1", 1, true},
+		{"100", 100, true},
+		{"101", 101, false},
+		{"821", 821, false},
+		{"0", 0, false},
+		{"", 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.digits, func(t *testing.T) {
+			got, ok := ParseChomeNumber(tt.digits)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("ParseChomeNumber(%q) = %d, %v, want %d, %v", tt.digits, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
