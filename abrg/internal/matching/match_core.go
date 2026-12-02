@@ -60,15 +60,16 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 	if err != nil {
 		return nil, err
 	}
-	normalizedAddr, addressType := normalize.NormalizeBasicNormalized(normalizedAddr)
+	form := addressForm{NumberBeforeBan: normalize.NumberBeforeBan(normalizedAddr)}
+	normalizedAddr, form.Type = normalize.NormalizeBasicNormalized(normalizedAddr)
 	normalizedAddr = n.insertCounty(normalizedAddr)
 
-	results, err := n.matchWithWardExpansion(ctx, query, normalizedAddr, addressType)
+	results, err := n.matchWithWardExpansion(ctx, query, normalizedAddr, form)
 	if err != nil {
 		return nil, err
 	}
 
-	withoutMubanchi, err := n.tryWithoutMubanchi(ctx, query, normalizedAddr, addressType, results)
+	withoutMubanchi, err := n.tryWithoutMubanchi(ctx, query, normalizedAddr, form, results)
 	if err != nil {
 		return nil, err
 	}
@@ -81,13 +82,13 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 // matchWithWardExpansion matches a normalized address, retrying a ward-only
 // address (e.g. "中区本町") with each city that has such a ward when that
 // matches more strongly.
-func (n *Impl) matchWithWardExpansion(ctx context.Context, query model.MatchQuery, normalizedAddr string, addressType model.NormalizeCategory) ([]model.MatchedResult, error) {
-	results, err := n.matchNormalized(ctx, query, normalizedAddr, addressType, false)
+func (n *Impl) matchWithWardExpansion(ctx context.Context, query model.MatchQuery, normalizedAddr string, form addressForm) ([]model.MatchedResult, error) {
+	results, err := n.matchNormalized(ctx, query, normalizedAddr, form, false)
 	if err != nil {
 		return nil, err
 	}
 
-	expanded, err := n.tryWardExpansion(ctx, query, normalizedAddr, addressType, results)
+	expanded, err := n.tryWardExpansion(ctx, query, normalizedAddr, form, results)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +98,7 @@ func (n *Impl) matchWithWardExpansion(ctx context.Context, query model.MatchQuer
 
 	// A designated city named without its ward (e.g. "熊本市上熊本") stops at
 	// the city, so retry it with each of the city's wards.
-	inserted, err := n.tryWardInsertion(ctx, query, normalizedAddr, addressType, results)
+	inserted, err := n.tryWardInsertion(ctx, query, normalizedAddr, form, results)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +110,7 @@ func (n *Impl) matchWithWardExpansion(ctx context.Context, query model.MatchQuer
 
 // matchNormalized runs the matching pipeline over an address already processed
 // by normalize.NormalizeBasicNormalized.
-func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, normalizedAddr string, addressType model.NormalizeCategory, skipLevenshtein bool) ([]model.MatchedResult, error) {
+func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, normalizedAddr string, form addressForm, skipLevenshtein bool) ([]model.MatchedResult, error) {
 	pref, searchAddr, basicResults, err := n.detectBasicResultsWithBasic(ctx, normalizedAddr, query.Pref, query.Category)
 	if err != nil {
 		return nil, fmt.Errorf("detect basic results: %w", err)
@@ -132,7 +133,7 @@ func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, norm
 			QueryPref:      query.Pref,
 			Limit:          query.Limit,
 			Category:       query.Category,
-			AddressType:    addressType,
+			Form:           form,
 		},
 		State: normalizeState{
 			LgCode:          lgCode,

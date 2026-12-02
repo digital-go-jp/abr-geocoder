@@ -38,7 +38,7 @@ func (n *Impl) tryWithoutMubanchi(
 	ctx context.Context,
 	query model.MatchQuery,
 	normalizedAddr string,
-	addressType model.NormalizeCategory,
+	form addressForm,
 	baseResults []model.MatchedResult,
 ) ([]model.MatchedResult, error) {
 	split, ok := splitMubanchi(normalizedAddr)
@@ -50,7 +50,7 @@ func (n *Impl) tryWithoutMubanchi(
 		return nil, nil
 	}
 
-	results, err := n.matchWithWardExpansion(ctx, query, split, addressType)
+	results, err := n.matchWithWardExpansion(ctx, query, split, form)
 	if err != nil {
 		return nil, err
 	}

@@ -38,9 +38,9 @@ func (n *Impl) tryTwoStageResidential(ctx context.Context, nctx *normalizeContex
 		return nil, nil
 	case !chomeConverted:
 		candidates = []residentialCandidate{{searchAddr: plain}}
-	case hasResidences && writesBlockAndNumber(&nctx.Input):
+	case hasResidences && firstNumberBeforeBan(&nctx.Input):
 		// The matched row holds residences of its own
-		// and the address writes 番 and 号,
+		// and the address writes 番 after the first number,
 		// so the first number is a block.
 		// "湊新田2番9号" is block 2 of 湊新田, not block 9 of 湊新田二丁目.
 		candidates = []residentialCandidate{{searchAddr: plain}, {searchAddr: converted}}
@@ -81,10 +81,12 @@ func namesNoChome(basic *model.MatchedResult) bool {
 	return basic.Machiaza.HasChome && sa.Chome == nil && sa.Koaza == nil
 }
 
-// writesBlockAndNumber reports whether the address writes its numbers as a block and a residence number ("2番9号").
-// An address with more numbers may carry a chome in front of the block, so it does not count.
-func writesBlockAndNumber(input *normalizeInput) bool {
-	return input.AddressType == model.NormalizeCategoryResidential && len(input.SearchAddr.Numbers) <= 2
+// firstNumberBeforeBan reports whether the first number of the search address is written before 番 or 番地.
+// Such a number is a block or a lot, as in "2番9号" and "1番地5".
+func firstNumberBeforeBan(input *normalizeInput) bool {
+	numbers := input.SearchAddr.Numbers
+	before := input.Form.NumberBeforeBan
+	return before != "" && len(numbers) > 0 && numbers[0] == before
 }
 
 // tryTwoStageParcel attempts parcel normalization using TwoStageSearch.
@@ -102,37 +104,31 @@ func (n *Impl) tryTwoStageParcel(ctx context.Context, nctx *normalizeContext) ([
 		searchAddr = buildSearchAddrWithoutKyotoSt(&basic.StructuredAddress, afterColon)
 	}
 
-	// For has_chome addresses without existing chome notation:
-	// First try with chome adjustment (handles "南2条西1-5-2F" -> chome=1, parcel=5)
-	// Then fall back to no adjustment (handles "舞浜2-11" -> parcel=2-11)
-	// A match that names its chome (菅原通１丁 in 菅原通1丁10番地3) is not adjusted either.
+	// A town with chome rows may write the chome as the first number:
+	// "南2条西1-5-2F" is lot 5 of 南２条西１丁目.
+	// That reading comes first, and the lot of the matched row second ("舞浜2-11" is lot 2-11).
+	// A number written before 番地 is a lot, so the order turns around.
+	// A match that names its chome (菅原通１丁 in 菅原通1丁10番地3) keeps its numbers as they are.
 	parsedSearchAddr := parseSearchAddr(searchAddr)
-	if namesNoChome(basic) && !parsedSearchAddr.HasChome {
-		adjusted := convertColonToChome(parsedSearchAddr)
-		adjustedSearchAddr := adjusted.String()
-		if adjustedSearchAddr != searchAddr {
-			results, err := n.twoStageSearch.normalizeWithBasic(
-				ctx, model.CategoryParcel, nctx.State.BasicResults, adjusted,
-			)
-			if err != nil {
-				return nil, err
-			}
-			if results != nil {
-				return withTwoStageUnmatched(results, nctx.Input.NormalizedAddr, adjusted), nil
-			}
+	candidates := []parsedAddress{parsedSearchAddr}
+	if adjusted, ok := convertedToChome(parsedSearchAddr); ok && namesNoChome(basic) {
+		candidates = []parsedAddress{adjusted, parsedSearchAddr}
+		if firstNumberBeforeBan(&nctx.Input) {
+			candidates = []parsedAddress{parsedSearchAddr, adjusted}
 		}
 	}
 
-	results, err := n.twoStageSearch.normalizeWithBasic(
-		ctx, model.CategoryParcel, nctx.State.BasicResults, parsedSearchAddr,
-	)
-	if err != nil {
-		return nil, err
+	for _, candidate := range candidates {
+		results, err := n.twoStageSearch.normalizeWithBasic(
+			ctx, model.CategoryParcel, nctx.State.BasicResults, candidate,
+		)
+		if err != nil {
+			return nil, err
+		}
+		if results != nil {
+			return withTwoStageUnmatched(results, nctx.Input.NormalizedAddr, candidate), nil
+		}
 	}
-	if results != nil {
-		return withTwoStageUnmatched(results, nctx.Input.NormalizedAddr, parsedSearchAddr), nil
-	}
-
 	return nil, nil
 }
 

@@ -198,3 +198,30 @@ func BenchmarkDetectAddressType(b *testing.B) {
 		}
 	}
 }
+
+func TestNumberBeforeBan(t *testing.T) {
+	tests := []struct {
+		address string
+		want    string
+	}{
+		{"千葉県市川市湊新田2番9号", "2"},
+		{"千葉県市川市湊新田2番9-101号", "2"},
+		{"愛知県名古屋市中村区井深町1番地5", "1"},
+		{"千葉県市川市湊新田2番", "2"},
+		{"千葉県市川市湊新田2-9", ""},
+		{"千葉県市川市湊新田2-3番5号", ""},
+		{"東京都千代田区3番町2番9号", "2"},
+		{"宮城県仙台市青葉区2番丁1-5", ""},
+		{"東京都港区虎ノ門1丁目23番1号", "23"},
+		{"千葉県市川市湊新田2-9サンハイツ2番棟", ""},
+		{"千葉県市川市湊新田2-9 サンハイツ2番棟", ""},
+		{"千葉県市川市湊新田5 ハイツ2番9号", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.address, func(t *testing.T) {
+			if got := NumberBeforeBan(tt.address); got != tt.want {
+				t.Errorf("NumberBeforeBan(%q) = %q, want %q", tt.address, got, tt.want)
+			}
+		})
+	}
+}

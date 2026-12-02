@@ -33,6 +33,7 @@ type implQuerier interface {
 	FindResidentialBestMatch(ctx context.Context, lgCode, machiazaID string, filter repository.ResidentialFilter) (*repository.ResidentialBestResult, error)
 	FindParcelExact(ctx context.Context, lgCode, machiazaID string, filter repository.ParcelFilter) (*repository.ParcelResult, error)
 	ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error)
+	MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*repository.MachiazaRow, error)
 	ParcelLotMatch(ctx context.Context, lgCode, machiazaID, prcNum1, prcNum2 string) (repository.LotMatch, error)
 	ResidentialLotMatch(ctx context.Context, lgCode, machiazaID, blkNum, rsdtNum string) (repository.LotMatch, error)
 }

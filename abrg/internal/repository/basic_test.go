@@ -131,6 +131,52 @@ func TestFindBasicByAddress_NarrowsNames(t *testing.T) {
 	}
 }
 
+func TestMachiazaRow(t *testing.T) {
+	repo := newFixtureRepo(t)
+	ctx := t.Context()
+	if _, err := repo.db.ExecContext(ctx, `INSERT INTO cache_machiaza
+		(pref_code, lg_code, machiaza_id, rsdt_addr_flg, pref, city, ward, oaza_cho, chome,
+		 wake_num_flg, normalized_address, has_chome, parcel_count, rsdtdsp_count)
+		VALUES (14, '141046', '0144000', 0, '神奈川県', '横浜市', '中区', '弁天通', NULL,
+		 0, '横浜市中区弁天通', TRUE, 119, 0),
+		(14, '141046', '0144003', 0, '神奈川県', '横浜市', '中区', '弁天通', '３丁目',
+		 0, '横浜市中区弁天通3丁目', TRUE, 0, 0),
+		(14, '141046', '0144004', 0, '神奈川県', '横浜市', '中区', '弁天通', '４丁目',
+		 0, '横浜市中区弁天通4丁目', TRUE, 7, 0),
+		(14, '141046', '0144004', 1, '神奈川県', '横浜市', '中区', '弁天通', '４丁目',
+		 0, '横浜市中区弁天通4丁目', TRUE, 7, 3)`); err != nil {
+		t.Fatalf("insert fixture: %v", err)
+	}
+
+	tests := []struct {
+		name               string
+		lgCode, machiazaID string
+		want               *MachiazaRow
+	}{
+		{name: "a machiaza holding lots", lgCode: "141046", machiazaID: "0144000", want: &MachiazaRow{ParcelCount: 119, RsdtAddrFlg: new("0")}},
+		{name: "a machiaza holding none", lgCode: "141046", machiazaID: "0144003", want: &MachiazaRow{RsdtAddrFlg: new("0")}},
+		{name: "a machiaza with rows of either flag", lgCode: "141046", machiazaID: "0144004", want: &MachiazaRow{ParcelCount: 7}},
+		{name: "no such machiaza", lgCode: "141046", machiazaID: "0144009", want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := repo.MachiazaRow(ctx, tt.lgCode, tt.machiazaID)
+			if err != nil {
+				t.Fatalf("MachiazaRow() error = %v", err)
+			}
+			if (got == nil) != (tt.want == nil) {
+				t.Fatalf("MachiazaRow() = %v, want %v", got, tt.want)
+			}
+			if got == nil {
+				return
+			}
+			if got.ParcelCount != tt.want.ParcelCount || strVal(got.RsdtAddrFlg) != strVal(tt.want.RsdtAddrFlg) {
+				t.Errorf("MachiazaRow() = {%d %q}, want {%d %q}", got.ParcelCount, strVal(got.RsdtAddrFlg), tt.want.ParcelCount, strVal(tt.want.RsdtAddrFlg))
+			}
+		})
+	}
+}
+
 func TestChomeName(t *testing.T) {
 	repo := newFixtureRepo(t)
 	ctx := t.Context()

@@ -94,7 +94,7 @@ func (n *Impl) normalizeBasic(ctx context.Context, nctx *normalizeContext) ([]mo
 // detail match; any other category returns no results and leaves the caller
 // to fall back to basic results.
 func (n *Impl) tryDetailedSearch(ctx context.Context, nctx *normalizeContext) ([]model.MatchedResult, error) {
-	switch nctx.Input.AddressType {
+	switch nctx.Input.Form.Type {
 	case model.NormalizeCategoryResidential:
 		return n.tryTwoStageResidential(ctx, nctx)
 
