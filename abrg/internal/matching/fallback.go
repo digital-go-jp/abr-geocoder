@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/levenshtein"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
@@ -77,10 +78,25 @@ func (n *Impl) tryCityRecordSearch(ctx context.Context, nctx *normalizeContext) 
 		if err != nil || results != nil {
 			return results, err
 		}
+		if n.cityNameTooShortForFuzzy(searchAddrStr) {
+			return nil, nil
+		}
 	}
 
 	debugMatchPath(ctx, "city_fallback", nctx.Input.NormalizedAddr, "fuzzy", fuzzy)
 	return []model.MatchedResult{*cityResult}, nil
+}
+
+// minFuzzyCityRunes is the shortest city name that a fuzzy match alone may correct.
+const minFuzzyCityRunes = 3
+
+// cityNameTooShortForFuzzy reports whether the city name of searchAddr is too short
+// to be corrected to a nearby name without a town that confirms the correction.
+// One differing character changes half of a two-character name.
+// 東京都 has no 中区, and 港区 is one character away from it.
+func (n *Impl) cityNameTooShortForFuzzy(searchAddr string) bool {
+	cityEnd := n.cityBoundary.Find(searchAddr)
+	return cityEnd > 0 && utf8.RuneCountInString(searchAddr[:cityEnd]) < minFuzzyCityRunes
 }
 
 // searchTownUnderCity looks the town up again under the city the address's
