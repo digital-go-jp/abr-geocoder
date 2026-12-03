@@ -86,6 +86,7 @@ func convertColonToChome(parsed parsedAddress) parsedAddress {
 	result := parsed
 	result.Chome = firstNum
 	result.HasChome = true
+	result.ChomeFromNumber = true
 	result.Numbers = parsed.Numbers[1:]
 	result.LeadingHyphen = false // Leading hyphen was before the first number, now consumed
 

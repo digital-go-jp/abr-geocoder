@@ -152,6 +152,22 @@ func (s *stubRepo) FindResidentialBestMatch(_ context.Context, lgCode, machiazaI
 	return s.rsdtByKey[key], nil
 }
 
+// MachiazaRow answers from the basic rows, as the cache holds one table for both.
+func (s *stubRepo) MachiazaRow(_ context.Context, lgCode, machiazaID string) (*repository.MachiazaRow, error) {
+	s.record("MachiazaRow(%s|%s)", lgCode, machiazaID)
+	if err := s.injected("MachiazaRow"); err != nil {
+		return nil, err
+	}
+	for _, rows := range s.basicByAddr {
+		for _, r := range rows {
+			if r.LgCode == lgCode && r.MachiazaID == machiazaID {
+				return &repository.MachiazaRow{ParcelCount: r.ParcelCount, RsdtAddrFlg: r.RsdtAddrFlg}, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
 // ChomeName answers from the basic rows, as the cache holds one table for both.
 func (s *stubRepo) ChomeName(_ context.Context, lgCode, machiazaID string) (*string, error) {
 	s.record("ChomeName(%s|%s)", lgCode, machiazaID)
@@ -441,7 +457,8 @@ func TestMatch_StubRepo(t *testing.T) {
 			name: "parcel with ambiguous rsdt flag", address: "千葉県浦安市舞浜2-11", category: model.CategoryParcel,
 			wantCalls: []string{
 				`FindBasicByAddress("浦安市舞浜", pref="12", limit=5)`,
-				`FindParcelExact(122271|0018000|11||)`,
+				`MachiazaRow(122271|0018002)`,
+				`FindParcelExact(122271|0018002|11||)`,
 				`FindParcelExact(122271|0018000|2|11|)`,
 			},
 			wantJSON: `[{"matched_address":"千葉県浦安市舞浜2-11","unmatched_address":null,"match_level":"parcel","score":1,"ids":{"lg_code":"122271","machiaza_id":"0018000","rsdt_addr_flg":null,"blk_id":null,"rsdt_id":null,"rsdt2_id":null,"prc_id":"000020001100000"},"structured_address":{"pref":"千葉県","county":null,"city":"浦安市","ward":null,"kyoto_st":null,"oaza_cho":"舞浜","chome":null,"koaza":null,"machiaza_dist":null,"blk_num":null,"rsdt_num":null,"rsdt_num2":null,"prc_num1":"2","prc_num2":"11","prc_num3":null}}]`,

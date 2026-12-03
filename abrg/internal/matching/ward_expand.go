@@ -24,7 +24,7 @@ func (n *Impl) tryWardExpansion(
 	ctx context.Context,
 	query model.MatchQuery,
 	normalizedAddr string,
-	addressType model.NormalizeCategory,
+	form addressForm,
 	baseResults []model.MatchedResult,
 ) ([]model.MatchedResult, error) {
 	// An exact match down to the machiaza leaves nothing for another city to
@@ -58,12 +58,12 @@ func (n *Impl) tryWardExpansion(
 	// Only a candidate whose machiaza is absent reaches the Levenshtein search,
 	// which costs several times an exact lookup. Run every candidate without it
 	// first; when one resolves a machiaza, the others cannot do better.
-	results, err := n.matchEach(ctx, query, addrs, addressType, true)
+	results, err := n.matchEach(ctx, query, addrs, form, true)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.ContainsFunc(results, reachedMachiaza) {
-		results, err = n.matchEach(ctx, query, addrs, addressType, false)
+		results, err = n.matchEach(ctx, query, addrs, form, false)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +90,7 @@ func (n *Impl) tryWardInsertion(
 	ctx context.Context,
 	query model.MatchQuery,
 	normalizedAddr string,
-	addressType model.NormalizeCategory,
+	form addressForm,
 	baseResults []model.MatchedResult,
 ) ([]model.MatchedResult, error) {
 	base, ok := strongestResult(baseResults)
@@ -109,7 +109,7 @@ func (n *Impl) tryWardInsertion(
 	for i, cityWard := range cityWards {
 		addrs[i] = head + cityWard + rest
 	}
-	results, err := n.matchEach(ctx, query, addrs, addressType, true)
+	results, err := n.matchEach(ctx, query, addrs, form, true)
 	if err != nil {
 		return nil, err
 	}
@@ -138,12 +138,12 @@ func (n *Impl) matchEach(
 	ctx context.Context,
 	query model.MatchQuery,
 	addrs []string,
-	addressType model.NormalizeCategory,
+	form addressForm,
 	skipLevenshtein bool,
 ) ([]model.MatchedResult, error) {
 	var results []model.MatchedResult
 	for _, addr := range addrs {
-		r, err := n.matchNormalized(ctx, query, addr, addressType, skipLevenshtein)
+		r, err := n.matchNormalized(ctx, query, addr, form, skipLevenshtein)
 		if err != nil {
 			return nil, err
 		}
