@@ -125,25 +125,44 @@ func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, norm
 		return []model.MatchedResult{unmatched.CreateUnmatchedResult(normalizedAddr)}, nil
 	}
 
-	nctx := &normalizeContext{
-		Input: normalizeInput{
-			NormalizedAddr: normalizedAddr,
-			SearchAddr:     parseSearchAddr(searchAddr),
-			Pref:           pref,
-			QueryPref:      query.Pref,
-			Limit:          query.Limit,
-			Category:       query.Category,
-			Form:           form,
-		},
-		State: normalizeState{
-			LgCode:          lgCode,
-			MachiazaID:      machiazaID,
-			BasicResults:    basicResults,
-			SkipLevenshtein: skipLevenshtein,
-		},
+	newContext := func(skipLevenshtein bool) *normalizeContext {
+		return &normalizeContext{
+			Input: normalizeInput{
+				NormalizedAddr: normalizedAddr,
+				SearchAddr:     parseSearchAddr(searchAddr),
+				Pref:           pref,
+				QueryPref:      query.Pref,
+				Limit:          query.Limit,
+				Category:       query.Category,
+				Form:           form,
+			},
+			State: normalizeState{
+				LgCode:          lgCode,
+				MachiazaID:      machiazaID,
+				BasicResults:    basicResults,
+				SkipLevenshtein: skipLevenshtein,
+			},
+		}
 	}
 
-	return n.normalizeByCategory(ctx, nctx, query.Category)
+	results, err := n.normalizeByCategory(ctx, newContext(skipLevenshtein), query.Category)
+	if err != nil || len(basicResults) > 0 || skipLevenshtein {
+		return results, err
+	}
+
+	// A Kyoto address writes streets before the town (七本松通中立売上る一観音町).
+	// When ABR records no such pair of streets and town,
+	// the fuzzy search may answer another town that ABR records under those streets.
+	// The address names a town ABR has, so the answer of the fuzzy search is not taken,
+	// and the address is matched without the fuzzy search.
+	town, err := n.writtenKyotoTown(ctx, searchAddr, pref, normalizedAddr, query.Category)
+	if err != nil {
+		return nil, fmt.Errorf("town without kyoto streets: %w", err)
+	}
+	if town == nil || !namesAnotherTown(results, town) {
+		return results, nil
+	}
+	return n.normalizeByCategory(ctx, newContext(true), query.Category)
 }
 
 func derefString(s *string) string {
