@@ -51,5 +51,16 @@ func TestIssue464(t *testing.T) {
 			wantUnmatchedAddress: nil,
 			wantStructured:       map[string]any{FieldChome: "４丁目", FieldBlkNum: "渡辺"},
 		},
+		{
+			// A building name written right after the numbers is not a part of a town name.
+			// ABR writes the town with 塚 (U+FA10).
+			// lg_code=281051 machiaza_id=0009007
+			name:                 "issue464-5 [兵庫県神戸市兵庫区塚本通７丁目１－１４－１０１号オーイービルディング] building name after the numbers",
+			query:                query("兵庫県神戸市兵庫区塚本通７丁目１－１４－１０１号オーイービルディング", model.CategoryAll),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "兵庫県神戸市兵庫区塚本通７丁目",
+			wantUnmatchedAddress: []string{"1-14-101号オーイービルディング"},
+			wantStructured:       map[string]any{FieldOazaCho: "塚本通", FieldChome: "７丁目"},
+		},
 	})
 }

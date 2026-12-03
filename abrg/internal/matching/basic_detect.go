@@ -23,6 +23,28 @@ func (n *Impl) detectBasicResultsWithBasic(ctx context.Context, normalizedAddr, 
 	// Transform address to add colon separator (e.g., "吉祥寺本町1-1-10" -> "吉祥寺本町:1-1-10")
 	searchAddrWithColon, _ := transform.TextForBasicNormalized(searchAddr)
 
+	// の between numerals reads as a hyphen (5の3 is 5-3), but a town name may hold it (五之三町).
+	// When the number reading finds no town, the name reading is looked up.
+	candidates := []string{searchAddrWithColon}
+	if strings.ContainsAny(searchAddr, "のノ") {
+		if withNo, _ := transform.TextForBasicNormalizedKeepingNo(searchAddr); withNo != searchAddrWithColon {
+			candidates = append(candidates, withNo)
+		}
+	}
+	for _, candidate := range candidates {
+		selectedAddr, basicResults, err := n.detectBySearchAddr(ctx, candidate, pref, normalizedAddr, category)
+		if err != nil || len(basicResults) > 0 {
+			return pref, selectedAddr, basicResults, err
+		}
+	}
+
+	// No match found
+	return pref, searchAddrWithColon, nil, nil
+}
+
+// detectBySearchAddr looks up the town of searchAddrWithColon, the search address with its number boundary marked.
+// It returns the search address the town was found with and the results, or no results when no town matches.
+func (n *Impl) detectBySearchAddr(ctx context.Context, searchAddrWithColon, pref, normalizedAddr string, category model.Category) (string, []model.MatchedResult, error) {
 	searchAddrBase, afterColon, hasColon := strings.Cut(searchAddrWithColon, ":")
 
 	// A name at the end is cut off as a number when it is written in katakana (立田町:ギロ)
@@ -31,41 +53,39 @@ func (n *Impl) detectBasicResultsWithBasic(ctx context.Context, normalizedAddr, 
 	// The whole name is looked up first, so a town written in full matches exactly.
 	if hasColon && afterColon != "" && !strings.ContainsAny(afterColon, "0123456789") {
 		wholeName := searchAddrBase + afterColon
-		basicResults, _, err := detectMachiaza(ctx, n.repo, wholeName, pref, normalizedAddr, lotQuery{category: category})
+		basicResults, err := queryAddressResults(ctx, n.repo, wholeName, pref, normalizedAddr, lotQuery{category: category})
 		if err != nil {
-			return pref, searchAddrWithColon, nil, err
+			return searchAddrWithColon, nil, err
 		}
 		if len(basicResults) > 0 {
-			return pref, wholeName, basicResults, nil
+			return wholeName, basicResults, nil
 		}
 	}
 
 	// First try: search with base address (before colon)
 	basicResults, modifiedSearchAddr, err := detectMachiaza(ctx, n.repo, searchAddrBase, pref, normalizedAddr, lotQuery{afterColon, category})
 	if err != nil {
-		return pref, searchAddrWithColon, nil, err
+		return searchAddrWithColon, nil, err
 	}
 	if len(basicResults) > 0 {
-		selectedAddr := selectSearchAddr(searchAddrWithColon, modifiedSearchAddr, hasColon)
-		return pref, selectedAddr, basicResults, nil
+		return selectSearchAddr(searchAddrWithColon, modifiedSearchAddr, hasColon), basicResults, nil
 	}
 
 	// Second try: if afterColon starts with a digit, try searching with chome included
 	if hasColon && len(afterColon) > 0 && char.IsASCIIDigit(afterColon[0]) {
 		basicResults, modifiedSearchAddr, err := detectMachiaza(ctx, n.repo, searchAddrWithColon, pref, normalizedAddr, lotQuery{category: category})
 		if err != nil {
-			return pref, searchAddrWithColon, nil, err
+			return searchAddrWithColon, nil, err
 		}
 		if len(basicResults) > 0 {
 			if modifiedSearchAddr != "" && strings.Contains(modifiedSearchAddr, "@") {
-				return pref, modifiedSearchAddr, basicResults, nil
+				return modifiedSearchAddr, basicResults, nil
 			}
-			return pref, searchAddrWithColon, basicResults, nil
+			return searchAddrWithColon, basicResults, nil
 		}
 	}
 
-	// No match found
-	return pref, searchAddrWithColon, nil, nil
+	return searchAddrWithColon, nil, nil
 }
 
 // selectSearchAddr chooses between searchAddrWithColon and modifiedSearchAddr.
