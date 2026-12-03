@@ -71,7 +71,7 @@ func (r *DB) FindCityRecordFuzzy(ctx context.Context, p CityFuzzyParams) (*CityR
 			SELECT lg_code, pref, county, city, ward,
 				editdist3(?, normalized_address) AS dist
 			FROM cache_city WHERE pref_code = ?
-		) t WHERE dist <= ? ORDER BY dist ASC LIMIT 1`
+		) t WHERE dist <= ? ORDER BY dist ASC, lg_code ASC LIMIT 1`
 
 	args := []any{p.CityPart, p.PrefCode, p.MaxEditDistance}
 	result, err := queryOne(ctx, r.db, query, args, scanCityBasic)
