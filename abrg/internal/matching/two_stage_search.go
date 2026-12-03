@@ -16,6 +16,7 @@ type residentialParcelQuerier interface {
 	FindResidentialBestMatch(ctx context.Context, lgCode, machiazaID string, filter repository.ResidentialFilter) (*repository.ResidentialBestResult, error)
 	FindParcelExact(ctx context.Context, lgCode, machiazaID string, filter repository.ParcelFilter) (*repository.ParcelResult, error)
 	ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error)
+	MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*repository.MachiazaRow, error)
 }
 
 // twoStageSearch performs 2-stage address normalization.
@@ -165,6 +166,24 @@ func (s *twoStageSearch) searchParcel(ctx context.Context, lgCode, machiazaID st
 		return nil, nil
 	}
 	parcelCount := basic.Machiaza.ParcelCount
+	// A chome read from the first number names another row than the town matched.
+	// The lot is filed under that row when the row holds lots,
+	// and under the town when it holds none (弁天通３丁目 in 横浜市中区).
+	// A town without that chome row has no such chome.
+	var chomeRow *repository.MachiazaRow
+	if parsed.ChomeFromNumber && model.IsBaseMachiazaID(machiazaID) {
+		chomeID := adjustMachiazaIDForChome(machiazaID, parsed.Chome)
+		row, err := s.repo.MachiazaRow(ctx, lgCode, chomeID)
+		if err != nil {
+			return nil, fmt.Errorf("chome row: %w", err)
+		}
+		if row == nil {
+			return nil, nil
+		}
+		if row.ParcelCount > 0 {
+			machiazaID, parcelCount, chomeRow = chomeID, row.ParcelCount, row
+		}
+	}
 	useBase := parcelCount == 0 && canUseBaseMachiaza(machiazaID, basic)
 	// With no parcels here and no base machiaza to stand in, neither lookup
 	// below runs, so stop before building the search terms.
@@ -218,6 +237,9 @@ func (s *twoStageSearch) searchParcel(ctx context.Context, lgCode, machiazaID st
 		}
 		if pr != nil {
 			result := repository.ParcelResultToNormalized(pr)
+			if chomeRow != nil {
+				result.IDs.RsdtAddrFlg = chomeRow.RsdtAddrFlg
+			}
 			return &result, nil
 		}
 	}
@@ -268,7 +290,8 @@ func applyRsdtAddrFlg(result, basic *model.MatchedResult, category model.Categor
 		result.IDs.RsdtAddrFlg = &flg
 		return
 	}
-	if basic.IDs.RsdtAddrFlg != nil {
+	// A lot found under another row than basic keeps the flag of that row.
+	if basic.IDs.RsdtAddrFlg != nil && derefString(result.IDs.MachiazaID) == derefString(basic.IDs.MachiazaID) {
 		result.IDs.RsdtAddrFlg = basic.IDs.RsdtAddrFlg
 	}
 }
@@ -318,7 +341,9 @@ func (s *twoStageSearch) normalizeWithBasic(
 
 	// The residence may sit under a chome the basic result does not name:
 	// "舞浜2@:11" matches 舞浜 and finds block 11 under 舞浜２丁目.
-	if category == model.CategoryResidential && result.StructuredAddress.Chome == nil && parsed.HasChome && parsed.Chome != "" {
+	// So may the lot, when the chome was read from the first number.
+	if result.StructuredAddress.Chome == nil && parsed.HasChome && parsed.Chome != "" &&
+		(category == model.CategoryResidential || derefString(result.IDs.MachiazaID) != machiazaID) {
 		if err := s.setChomeName(ctx, result, parsed); err != nil {
 			return nil, err
 		}

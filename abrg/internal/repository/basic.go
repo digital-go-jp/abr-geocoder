@@ -86,6 +86,38 @@ func (r *DB) ChomeName(ctx context.Context, lgCode, machiazaID string) (*string,
 	return &chome, nil
 }
 
+// MachiazaRow is what the cache records about a machiaza apart from its name.
+type MachiazaRow struct {
+	// ParcelCount is the number of lots filed under the machiaza.
+	ParcelCount int
+	// RsdtAddrFlg is nil when the machiaza has rows with either flag.
+	RsdtAddrFlg *string
+}
+
+// MachiazaRow returns the record of a machiaza.
+// It returns nil when the cache has no such machiaza.
+func (r *DB) MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*MachiazaRow, error) {
+	var count sql.NullInt64
+	var flg sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT max(parcel_count),
+			CASE WHEN min(rsdt_addr_flg) = max(rsdt_addr_flg) THEN CAST(min(rsdt_addr_flg) AS VARCHAR) END
+		FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ?`,
+		lgCode, machiazaID,
+	).Scan(&count, &flg)
+	if err != nil {
+		return nil, fmt.Errorf("machiaza row lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
+	}
+	if !count.Valid {
+		return nil, nil
+	}
+	row := &MachiazaRow{ParcelCount: int(count.Int64)}
+	if flg.Valid {
+		row.RsdtAddrFlg = &flg.String
+	}
+	return row, nil
+}
+
 // narrowASCII returns s with full-width ASCII narrowed.
 // It returns s itself when nothing changes.
 func narrowASCII(s *string) *string {
