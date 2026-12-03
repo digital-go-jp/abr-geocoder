@@ -127,7 +127,8 @@ func (n *Impl) queryCityRecord(ctx context.Context, searchAddr, prefCode, normal
 	return cityResult(cr, err, searchAddr, normalizedAddr, cityEnd)
 }
 
-// queryCityRecordFuzzy searches cache_city using editdist3 for fuzzy matching.
+// queryCityRecordFuzzy returns the city of the prefecture whose name is closest to the one written.
+// It serves names with a masked or miswritten character, as in "●橋市".
 func (n *Impl) queryCityRecordFuzzy(ctx context.Context, searchAddr, prefCode, normalizedAddr string) (*model.MatchedResult, error) {
 	if prefCode == "" || prefCode == model.All {
 		return nil, nil
