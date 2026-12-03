@@ -25,6 +25,21 @@ func (n *Impl) detectBasicResultsWithBasic(ctx context.Context, normalizedAddr, 
 
 	searchAddrBase, afterColon, hasColon := strings.Cut(searchAddrWithColon, ":")
 
+	// A name at the end is cut off as a number when it is written in katakana (立田町:ギロ)
+	// or follows 丁目 (京町8@:横町),
+	// but it may be the end of a town name.
+	// The whole name is looked up first, so a town written in full matches exactly.
+	if hasColon && afterColon != "" && !strings.ContainsAny(afterColon, "0123456789") {
+		wholeName := searchAddrBase + afterColon
+		basicResults, _, err := detectMachiaza(ctx, n.repo, wholeName, pref, normalizedAddr, lotQuery{category: category})
+		if err != nil {
+			return pref, searchAddrWithColon, nil, err
+		}
+		if len(basicResults) > 0 {
+			return pref, wholeName, basicResults, nil
+		}
+	}
+
 	// First try: search with base address (before colon)
 	basicResults, modifiedSearchAddr, err := detectMachiaza(ctx, n.repo, searchAddrBase, pref, normalizedAddr, lotQuery{afterColon, category})
 	if err != nil {
