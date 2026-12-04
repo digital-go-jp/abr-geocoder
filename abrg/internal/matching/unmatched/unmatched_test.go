@@ -411,8 +411,8 @@ func TestStripAzaMarker(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if got := stripAzaMarker(tt.s); got != tt.want {
-			t.Errorf("stripAzaMarker(%q) = %q, want %q", tt.s, got, tt.want)
+		if got := StripAzaMarker(tt.s); got != tt.want {
+			t.Errorf("StripAzaMarker(%q) = %q, want %q", tt.s, got, tt.want)
 		}
 	}
 }

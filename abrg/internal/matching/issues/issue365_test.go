@@ -86,7 +86,7 @@ func TestIssue365(t *testing.T) {
 			query:                query("埼玉県さいたま市見沼区大字深作字溜井原３０７"),
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "埼玉県さいたま市見沼区大字深作",
-			wantUnmatchedAddress: []string{"溜井原307"},
+			wantUnmatchedAddress: []string{"字溜井原307"},
 		},
 		noChome("熊本県熊本市西区二本木126番地"),
 		noChome("熊本県熊本市西区二本木6番地"),

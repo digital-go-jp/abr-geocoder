@@ -144,7 +144,7 @@ func extractUnmatchedWithColon(originalAddr, standardizedAddrPart, matchedAddr, 
 	if after, found := strings.CutPrefix(standardizedAddrPart, matchedAddr); found && afterColon != "" {
 		trimmed := strings.TrimSuffix(after, afterColon)
 		if trimmed != "" && trimmed != after {
-			trimmed = stripAzaMarker(trimmed)
+			trimmed = StripAzaMarker(trimmed)
 			if trimmed != "" {
 				unmatchedPrefix = trimmed
 			}
@@ -375,7 +375,7 @@ func extractUnmatchedWithAt(searchAddr string) string {
 	return ""
 }
 
-// stripAzaMarker strips the "字" (aza) prefix from an unmatched address component
+// StripAzaMarker strips the "字" (aza) prefix from an unmatched address component
 // when it is a marker rather than part of the place name.
 //
 // s is the koaza with the lot number already split off by the caller, so the
@@ -387,10 +387,7 @@ func extractUnmatchedWithAt(searchAddr string) string {
 //     where "字" introduces the number (e.g. "字家六" → "家六")
 //
 // Preserves "字" when the remaining text is a place name (e.g. "字上ノ原", "字堤下").
-//
-// levenshtein.extractUnmatchedSegments is the sibling rule for input that still
-// carries the lot number, which is why it keys on digits instead.
-func stripAzaMarker(s string) string {
+func StripAzaMarker(s string) string {
 	if !strings.HasPrefix(s, "字") {
 		return s
 	}
