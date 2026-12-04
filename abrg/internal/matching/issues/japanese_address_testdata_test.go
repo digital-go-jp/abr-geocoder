@@ -1029,7 +1029,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// 字名に「ノ」が含まれる
-			// 入力「久保田字一ノ山１５２３」→「久保田」にマッチし「一ノ山1523」が残る
+			// 入力「久保田字一ノ山１５２３」→「久保田」にマッチし「字一ノ山1523」が残る
 			// DB: 字「一ノ山」はkoazaとして未登録のためmachiaza止まり
 			name: "jat032 [千葉県袖ケ浦市久保田字一ノ山１５２３]",
 			query: model.MatchQuery{
@@ -1040,7 +1040,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "千葉県袖ケ浦市久保田",
-			wantUnmatchedAddress: []string{"一ノ山1523"},
+			wantUnmatchedAddress: []string{"字一ノ山1523"},
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
 				"county":        nil,
@@ -2353,7 +2353,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// jat057の補足：「磯」（正しい漢字）+「字下河原」を付けるとmachiazaまで
-			// DB上に「字下河原」がないため、「下河原1137」がunmatchedになる
+			// DB上に「字下河原」がないため、「字下河原1137」がunmatchedになる
 			name: "jat057-2 [長野県千曲市磯部字下河原1137]",
 			query: model.MatchQuery{
 				Address:  "長野県千曲市磯部字下河原1137",
@@ -2363,7 +2363,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "長野県千曲市大字磯部",
-			wantUnmatchedAddress: []string{"下河原1137"},
+			wantUnmatchedAddress: []string{"字下河原1137"},
 			wantStructured: map[string]any{
 				"pref":          "長野県",
 				"county":        nil,
@@ -2385,7 +2385,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		{
 			// 地番に「ハ」「丙」を含む
 			// 入力「嬉野町大字下野字長波須ハ丙１２２４」→「嬉野町大字下野」にマッチ
-			// 「字長波須ハ丙」はDB上に存在しないため、「長波須ハ丙1224」がunmatchedになる
+			// 「字長波須ハ丙」はDB上に存在しないため、「字長波須ハ丙1224」がunmatchedになる
 			name: "jat058 [佐賀県嬉野市嬉野町大字下野字長波須ハ丙１２２４]",
 			query: model.MatchQuery{
 				Address:  "佐賀県嬉野市嬉野町大字下野字長波須ハ丙１２２４",
@@ -2395,7 +2395,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "佐賀県嬉野市嬉野町大字下野",
-			wantUnmatchedAddress: []string{"長波須ハ丙1224"},
+			wantUnmatchedAddress: []string{"字長波須ハ丙1224"},
 			wantStructured: map[string]any{
 				"pref":          "佐賀県",
 				"county":        nil,
