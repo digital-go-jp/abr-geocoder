@@ -9,6 +9,7 @@ import (
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
 
@@ -82,6 +83,9 @@ func ExtractUnmatchedParts(addr Addresses) []string {
 		after, isPrefix := strings.CutPrefix(standardizedAddrPart, matchedAddr)
 		if isPrefix {
 			unmatchedAddr = after
+		} else if sameName(standardizedAddrPart, matchedAddr) {
+			// The input writes the matched name in another form (五の三 for 五之三), so nothing is left over.
+			unmatchedAddr = ""
 		} else {
 			// The input and matchedAddr are spelled differently, so the remainder
 			// cannot be located by position. Take the trailing numbers instead.
@@ -101,6 +105,13 @@ func ExtractUnmatchedParts(addr Addresses) []string {
 	}
 
 	return unmatchedParts
+}
+
+// sameName reports whether a and b are one name written in forms that the search treats as equal.
+func sameName(a, b string) bool {
+	normalizedA, _ := transform.TextForDB(a)
+	normalizedB, _ := transform.TextForDB(b)
+	return normalizedA == normalizedB
 }
 
 // SplitStandardizedAddress splits a space-delimited standardized address into
