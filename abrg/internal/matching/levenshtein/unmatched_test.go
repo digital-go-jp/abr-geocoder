@@ -249,7 +249,7 @@ func TestExtractUnmatchedFromStandardized(t *testing.T) {
 		want         []string
 	}{
 		{
-			name:         "simple unmatched suffix",
+			name:         "字 drops before a koaza ending in a kanji numeral",
 			originalAddr: "香川県丸亀市原田町字東三分一1926-1",
 			matchedAddr:  "香川県丸亀市原田町",
 			want:         []string{"東三分一1926-1"},
@@ -270,7 +270,13 @@ func TestExtractUnmatchedFromStandardized(t *testing.T) {
 			name:         "大字 in matchedAddr only",
 			originalAddr: "長野県千曲市磯部字下河原1137",
 			matchedAddr:  "長野県千曲市大字磯部",
-			want:         []string{"下河原1137"},
+			want:         []string{"字下河原1137"},
+		},
+		{
+			name:         "字 stays before a katakana koaza with a lot number",
+			originalAddr: "三重県度会郡南伊勢町下津浦字ウシロ1110-4",
+			matchedAddr:  "三重県度会郡南伊勢町下津浦",
+			want:         []string{"字ウシロ1110-4"},
 		},
 		{
 			name:         "大字 in both addresses",

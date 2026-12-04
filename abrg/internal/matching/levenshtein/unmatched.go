@@ -170,18 +170,14 @@ func extractUnmatchedSegments(originalAddr, matchedAddr string) []string {
 
 	// Post-process unmatchedSuffix
 	if unmatchedSuffix != "" {
-		// unmatchedSuffix is a slice of the user input, so any lot number is still
-		// attached. A digit therefore means a lot number follows the koaza name,
-		// which makes the leading "字" a marker rather than part of the name.
+		// unmatchedSuffix is a slice of the user input, so any lot number is still attached.
+		// The koaza name before it follows the same rule as the fuzzy path,
+		// so both paths report the same unmatched text for the same koaza.
 		// e.g., "字東三分一1926-1" → "東三分一1926-1"
-		// e.g., "字堤下" → "字堤下"
-		// unmatched.stripAzaMarker is the sibling rule for input without the lot number.
-		//
-		// Context-based stripping (e.g. when 大字 is present and koaza is unmatched)
-		// is handled by callers like extractUnmatchedAddress that have structured
-		// address info.
-		if strings.HasPrefix(unmatchedSuffix, "字") && strings.ContainsAny(unmatchedSuffix, "0123456789") {
-			unmatchedSuffix = strings.TrimPrefix(unmatchedSuffix, "字")
+		// e.g., "字ウシロ1110-4" → "字ウシロ1110-4"
+		// A suffix without a lot number keeps "字" as written.
+		if i := strings.IndexAny(unmatchedSuffix, "0123456789"); i >= 0 {
+			unmatchedSuffix = unmatched.StripAzaMarker(unmatchedSuffix[:i]) + unmatchedSuffix[i:]
 		}
 		unmatchedSuffix = NormalizeUnmatchedNumbers(unmatchedSuffix)
 	}
