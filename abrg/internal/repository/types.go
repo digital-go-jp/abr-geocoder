@@ -81,6 +81,10 @@ type CityResult struct {
 	Ward   *string
 	Lon    *float64 // populated by FindCityByAddress only
 	Lat    *float64 // populated by FindCityByAddress only
+	// SoleOneCharApart is populated by FindCityRecordFuzzy only.
+	// It is true when the name differs from the written one in a single character
+	// and no other city of the prefecture does.
+	SoleOneCharApart bool
 }
 
 // PrefectureResult holds a row from cache_pref query.

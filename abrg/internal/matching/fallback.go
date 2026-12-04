@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/levenshtein"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
@@ -57,46 +56,35 @@ func (n *Impl) handleFallback(ctx context.Context, nctx *normalizeContext) ([]mo
 // Levenshtein. This handles city-only addresses (e.g., "鎌ガ谷市", "柴田郡大河原町").
 func (n *Impl) tryCityRecordSearch(ctx context.Context, nctx *normalizeContext) ([]model.MatchedResult, error) {
 	searchAddrStr := nctx.Input.SearchAddr.String()
-	fuzzy := false
 	cityResult, err := n.queryCityRecord(ctx, searchAddrStr, nctx.Input.Pref, nctx.Input.NormalizedAddr)
 	if err != nil {
 		return nil, fmt.Errorf("city record query: %w", err)
 	}
-	if cityResult == nil {
-		// Fuzzy city match for addresses with mask/unknown characters (e.g., "●橋市")
-		cityResult, err = n.queryCityRecordFuzzy(ctx, searchAddrStr, nctx.Input.Pref, nctx.Input.NormalizedAddr)
-		if err != nil {
-			return nil, fmt.Errorf("fuzzy city record query: %w", err)
-		}
-		fuzzy = true
+	if cityResult != nil {
+		debugMatchPath(ctx, "city_fallback", nctx.Input.NormalizedAddr, "fuzzy", false)
+		return []model.MatchedResult{*cityResult}, nil
+	}
+
+	// Fuzzy city match for addresses with mask/unknown characters (e.g., "●橋市")
+	cityResult, nameIdentifiesCity, err := n.queryCityRecordFuzzy(ctx, searchAddrStr, nctx.Input.Pref, nctx.Input.NormalizedAddr)
+	if err != nil {
+		return nil, fmt.Errorf("fuzzy city record query: %w", err)
 	}
 	if cityResult == nil {
 		return nil, nil
 	}
-	if fuzzy {
-		results, err := n.searchTownUnderCity(ctx, nctx, cityResult)
-		if err != nil || results != nil {
-			return results, err
-		}
-		if n.cityNameTooShortForFuzzy(searchAddrStr) {
-			return nil, nil
-		}
+	results, err := n.searchTownUnderCity(ctx, nctx, cityResult)
+	if err != nil || results != nil {
+		return results, err
+	}
+	// Without a town that confirms the correction, the name itself must point at one city.
+	// 上水内郡 has no 中条村, and 小川村 is merely the closest name in 長野県.
+	if !nameIdentifiesCity {
+		return nil, nil
 	}
 
-	debugMatchPath(ctx, "city_fallback", nctx.Input.NormalizedAddr, "fuzzy", fuzzy)
+	debugMatchPath(ctx, "city_fallback", nctx.Input.NormalizedAddr, "fuzzy", true)
 	return []model.MatchedResult{*cityResult}, nil
-}
-
-// minFuzzyCityRunes is the shortest city name that a fuzzy match alone may correct.
-const minFuzzyCityRunes = 3
-
-// cityNameTooShortForFuzzy reports whether the city name of searchAddr is too short
-// to be corrected to a nearby name without a town that confirms the correction.
-// One differing character changes half of a two-character name.
-// 東京都 has no 中区, and 港区 is one character away from it.
-func (n *Impl) cityNameTooShortForFuzzy(searchAddr string) bool {
-	cityEnd := n.cityBoundary.Find(searchAddr)
-	return cityEnd > 0 && utf8.RuneCountInString(searchAddr[:cityEnd]) < minFuzzyCityRunes
 }
 
 // searchTownUnderCity looks the town up again under the city the address's

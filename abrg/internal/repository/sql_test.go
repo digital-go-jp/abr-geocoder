@@ -316,6 +316,33 @@ func TestFindCityRecordFuzzy(t *testing.T) {
 		}
 	})
 
+	t.Run("tells whether the name alone identifies the city", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			cityPart string
+			want     bool
+		}{
+			{name: "one character differs from one city", cityPart: "1000代田図", want: true},
+			{name: "one character differs from two cities", cityPart: "城東区", want: false},
+			{name: "two characters differ", cityPart: "1000代畑図", want: false},
+			{name: "a character is missing", cityPart: "1000代田", want: false},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				result, err := repo.FindCityRecordFuzzy(ctx, CityFuzzyParams{CityPart: tt.cityPart, PrefCode: "13", MaxEditDistance: 9})
+				if err != nil {
+					t.Fatalf("FindCityRecordFuzzy() error = %v", err)
+				}
+				if result == nil {
+					t.Fatal("FindCityRecordFuzzy() = nil, want a city")
+				}
+				if result.SoleOneCharApart != tt.want {
+					t.Errorf("SoleOneCharApart = %v for %s, want %v", result.SoleOneCharApart, result.City, tt.want)
+				}
+			})
+		}
+	})
+
 	t.Run("empty prefecture code returns nil without querying", func(t *testing.T) {
 		result, err := repo.FindCityRecordFuzzy(ctx, CityFuzzyParams{CityPart: "1000代田区", PrefCode: "", MaxEditDistance: 3})
 		if err != nil {
