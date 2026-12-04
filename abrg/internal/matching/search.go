@@ -52,7 +52,7 @@ func (n *Impl) normalizeAll(ctx context.Context, nctx *normalizeContext) ([]mode
 		if err != nil {
 			return nil, err
 		}
-		if onPrefixPath && !consumedParcelPrefix(results, parcelPrefix) {
+		if onPrefixPath && droppedParcelPrefix(results, parcelPrefix, nctx.Input.NormalizedAddr) {
 			results = nil
 		}
 
