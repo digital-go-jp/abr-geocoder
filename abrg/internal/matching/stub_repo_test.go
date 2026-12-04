@@ -296,7 +296,7 @@ func newStubRepo() *stubRepo {
 			"大阪市天王寺区": {LgCode: "271098", Pref: "大阪府", City: "大阪市", Ward: new("天王寺区")},
 		},
 		fuzzyByPart: map[string]*repository.CityResult{
-			"●橋市": {LgCode: "122041", Pref: "千葉県", City: "船橋市"},
+			"●橋市": {LgCode: "122041", Pref: "千葉県", City: "船橋市", SoleOneCharApart: true},
 		},
 		prefByCode: map[string]*repository.PrefectureResult{
 			"13": {LgCode: "130001", PrefName: "東京都"},

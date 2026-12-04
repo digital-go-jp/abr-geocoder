@@ -60,21 +60,28 @@ func (r *DB) FindCityRecord(ctx context.Context, p CityRecordParams) (*CityResul
 	return result, nil
 }
 
-// FindCityRecordFuzzy searches cache_city using editdist3 fuzzy matching.
+// FindCityRecordFuzzy returns the city of the prefecture closest to CityPart by editdist3.
+// SoleOneCharApart of the result tells whether the name alone identifies the city.
 func (r *DB) FindCityRecordFuzzy(ctx context.Context, p CityFuzzyParams) (*CityResult, error) {
 	if p.PrefCode == "" || p.PrefCode == model.All {
 		return nil, nil
 	}
 
-	query := `SELECT lg_code, pref, county, city, ward
+	// editdist3 counts bytes, so one_off compares the names character by character.
+	query := `WITH written AS (SELECT ? AS name)
+		SELECT lg_code, pref, county, city, ward,
+			one_off AND count(*) FILTER (WHERE one_off) OVER () = 1
 		FROM (
 			SELECT lg_code, pref, county, city, ward,
-				editdist3(?, normalized_address) AS dist
-			FROM cache_city WHERE pref_code = ?
+				editdist3(name, normalized_address) AS dist,
+				length(normalized_address) = length(name) AND len(list_filter(
+					range(1, length(name) + 1),
+					lambda i: name[i] != normalized_address[i])) = 1 AS one_off
+			FROM cache_city, written WHERE pref_code = ?
 		) t WHERE dist <= ? ORDER BY dist ASC, lg_code ASC LIMIT 1`
 
 	args := []any{p.CityPart, p.PrefCode, p.MaxEditDistance}
-	result, err := queryOne(ctx, r.db, query, args, scanCityBasic)
+	result, err := queryOne(ctx, r.db, query, args, scanCityFuzzy)
 	if err != nil {
 		return nil, fmt.Errorf("find city record fuzzy %q: %w", p.CityPart, err)
 	}
@@ -143,6 +150,17 @@ func scanCityWithAddr(row *sql.Row) (CityResult, error) {
 // scanCityBasic scans a cache_city row without coordinates into CityResult.
 func scanCityBasic(row *sql.Row) (CityResult, error) {
 	return scanCityColumns(row)
+}
+
+// scanCityFuzzy scans a FindCityRecordFuzzy row into CityResult.
+func scanCityFuzzy(row *sql.Row) (CityResult, error) {
+	var sole bool
+	cr, err := scanCityColumns(row, &sole)
+	if err != nil {
+		return CityResult{}, err
+	}
+	cr.SoleOneCharApart = sole
+	return cr, nil
 }
 
 // scanCityColumns scans lg_code, pref, county, city and ward into CityResult,
