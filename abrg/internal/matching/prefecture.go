@@ -3,6 +3,7 @@ package matching
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/levenshtein"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
@@ -100,18 +101,6 @@ func extractCityUnmatched(matchedAddr, pref, searchAddr, normalizedAddr string, 
 	return unmatchedParts
 }
 
-// cityResult turns a cache_city lookup outcome into a city-level MatchedResult,
-// short-circuiting on error or no match.
-func cityResult(cr *repository.CityResult, err error, searchAddr, normalizedAddr string, cityEnd int) (*model.MatchedResult, error) {
-	if err != nil {
-		return nil, err
-	}
-	if cr == nil {
-		return nil, nil
-	}
-	return buildCityResult(cr, searchAddr, normalizedAddr, cityEnd), nil
-}
-
 // queryCityRecord queries cache_city for a city-level match.
 func (n *Impl) queryCityRecord(ctx context.Context, searchAddr, prefCode, normalizedAddr string) (*model.MatchedResult, error) {
 	cityEnd := n.cityBoundary.Find(searchAddr)
@@ -124,19 +113,25 @@ func (n *Impl) queryCityRecord(ctx context.Context, searchAddr, prefCode, normal
 		PrefCode: prefCode,
 		Address:  normalizedAddr,
 	})
-	return cityResult(cr, err, searchAddr, normalizedAddr, cityEnd)
+	if err != nil || cr == nil {
+		return nil, err
+	}
+	return buildCityResult(cr, searchAddr, normalizedAddr, cityEnd), nil
 }
 
 // queryCityRecordFuzzy returns the city of the prefecture whose name is closest to the one written.
 // It serves names with a masked or miswritten character, as in "●橋市".
-func (n *Impl) queryCityRecordFuzzy(ctx context.Context, searchAddr, prefCode, normalizedAddr string) (*model.MatchedResult, error) {
+// The name alone identifies the city when it reports true:
+// the two names differ in one character, no other city of the prefecture is as close,
+// and the name has at least minFuzzyCityRunes characters.
+func (n *Impl) queryCityRecordFuzzy(ctx context.Context, searchAddr, prefCode, normalizedAddr string) (*model.MatchedResult, bool, error) {
 	if prefCode == "" || prefCode == model.All {
-		return nil, nil
+		return nil, false, nil
 	}
 
 	cityEnd := n.cityBoundary.Find(searchAddr)
 	if cityEnd <= 0 {
-		return nil, nil
+		return nil, false, nil
 	}
 
 	cityPart := searchAddr[:cityEnd]
@@ -145,5 +140,14 @@ func (n *Impl) queryCityRecordFuzzy(ctx context.Context, searchAddr, prefCode, n
 		PrefCode:        prefCode,
 		MaxEditDistance: util.MaxEditDistance(len(cityPart)),
 	})
-	return cityResult(cr, err, searchAddr, normalizedAddr, cityEnd)
+	if err != nil || cr == nil {
+		return nil, false, err
+	}
+	nameIdentifiesCity := cr.SoleOneCharApart && utf8.RuneCountInString(cityPart) >= minFuzzyCityRunes
+	return buildCityResult(cr, searchAddr, normalizedAddr, cityEnd), nameIdentifiesCity, nil
 }
+
+// minFuzzyCityRunes is the shortest city name that a fuzzy match alone may correct.
+// One differing character changes half of a two-character name.
+// 東京都 has no 中区, and 港区 is one character away from it.
+const minFuzzyCityRunes = 3
