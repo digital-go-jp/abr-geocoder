@@ -13,12 +13,9 @@ import (
 // every regex character class in this file; isAddressEndChar tests
 // addressEndChars as runes.
 const (
-	kanjiBlockChars = "一-龥"
-	// katakanaBlockChars is the whole katakana block, wider than the range an
-	// address number uses.
-	katakanaBlockChars = "ァ-ヿ"
-	nonDigitEndChars   = "A-Z" + char.KatakanaNumberChars + kanjiBlockChars
-	addressEndChars    = `\d` + nonDigitEndChars
+	kanjiBlockChars  = "一-龥"
+	nonDigitEndChars = "A-Z" + char.KatakanaNumberChars + kanjiBlockChars
+	addressEndChars  = `\d` + nonDigitEndChars
 )
 
 // Regex patterns for colon insertion between text and address numbers.
@@ -52,16 +49,17 @@ var (
 			`((?:\d+|[A-Z]+|[` + char.KatakanaNumberChars + `])(?:-[` + addressEndChars + `]+)*-?` +
 			`|[` + char.KatakanaNumberChars + `]+|(?:-\d+))\s*$`)
 
-	// katakanaNumberBoundaryPattern matches digits that follow a lone katakana,
-	// which the pattern above cannot cut because it takes no katakana on the
-	// left. The katakana ends a town name (長ガ1317) or prefixes a parcel number
-	// (松子セ16); either way the boundary belongs between it and the digits.
+	// katakanaNumberBoundaryPattern matches digits that follow a katakana,
+	// which the pattern above cannot cut because it takes no katakana on the left.
+	// The katakana ends a town name (長ガ1317, サンドマキ158)
+	// or prefixes a parcel number (松子セ16, 柳田町ヒヱ145).
+	// Either way the boundary belongs between it and the digits.
 	//
 	// It holds only for the first number in the address. Digits later on are a
 	// room or building number, and the katakana in front of them is the tail of
 	// a name (大通リ506, 屋敷ノ11), not a boundary.
 	katakanaNumberBoundaryPattern = regexp.MustCompile(
-		`^([^\d]*[^` + katakanaBlockChars + `\d][` + char.KatakanaNumberChars + `])` +
+		`^([^\d]*[` + char.KatakanaNumberChars + `])` +
 			`(\d+(?:-[` + addressEndChars + `]+)*-?)\s*$`)
 )
 

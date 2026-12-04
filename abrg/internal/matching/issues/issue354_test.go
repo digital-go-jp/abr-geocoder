@@ -42,12 +42,56 @@ func TestIssue354(t *testing.T) {
 		{
 			// lg_code=172073 machiaza_id=0066125 (柳田町 ヒ) holds the parcel ヱ145-1,
 			// and 14字 is another koaza of 柳田町.
-			name:                 "issue354-3 [石川県羽咋市柳田町ヒヱ145番地1]",
-			query:                query("石川県羽咋市柳田町ヒヱ145番地1"),
+			name:               "issue354-3 [石川県羽咋市柳田町ヒヱ145番地1]",
+			query:              query("石川県羽咋市柳田町ヒヱ145番地1"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "石川県羽咋市柳田町ヒヱ145-1",
+			wantStructured: map[string]any{
+				FieldOazaCho: "柳田町", FieldKoaza: "ヒ", FieldPrcNum1: "ヱ145", FieldPrcNum2: "1",
+			},
+		},
+		{
+			// の joins the koaza and the number.
+			// 美川浜町 ソ (lg_code=172103, machiaza_id=0210101) holds 406-1 and no ノ406.
+			name:               "issue354-4 [石川県白山市美川浜町ソの406の1] の between the koaza and the number",
+			query:              query("石川県白山市美川浜町ソの406の1"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "石川県白山市美川浜町ソ406-1",
+			wantStructured: map[string]any{
+				FieldOazaCho: "美川浜町", FieldKoaza: "ソ", FieldPrcNum1: "406", FieldPrcNum2: "1",
+			},
+		},
+		{
+			// 千路町 ク holds ノ137-2, so the の is the prefix of the number here.
+			name:               "issue354-5 [石川県羽咋市千路町クの137番地2] の that is a parcel prefix",
+			query:              query("石川県羽咋市千路町クの137番地2"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "石川県羽咋市千路町クノ137-2",
+			wantStructured: map[string]any{
+				FieldOazaCho: "千路町", FieldKoaza: "ク", FieldPrcNum1: "ノ137", FieldPrcNum2: "2",
+			},
+		},
+		{
+			// The number is written in kanji numerals.
+			name:               "issue354-6 [石川県白山市美川浜町ソの四〇六の一] の before a number in kanji numerals",
+			query:              query("石川県白山市美川浜町ソの四〇六の一"),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "石川県白山市美川浜町ソ406-1",
+			wantStructured: map[string]any{
+				FieldOazaCho: "美川浜町", FieldKoaza: "ソ", FieldPrcNum1: "406", FieldPrcNum2: "1",
+			},
+		},
+		{
+			// A katakana ノ may be a prefix or a koaza that ABR does not record,
+			// so the lot without it is not taken.
+			name:                 "issue354-7 [石川県白山市美川浜町ソノ406-1] katakana ノ between the koaza and the number",
+			query:                query("石川県白山市美川浜町ソノ406-1"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県羽咋市柳田町ヒ",
-			wantUnmatchedAddress: []string{"ヱ145-1"},
-			wantStructured:       map[string]any{FieldOazaCho: "柳田町", FieldKoaza: "ヒ"},
+			wantMatchedAddress:   "石川県白山市美川浜町ソ",
+			wantUnmatchedAddress: []string{"ノ406-1"},
+			wantStructured: map[string]any{
+				FieldOazaCho: "美川浜町", FieldKoaza: "ソ", FieldPrcNum1: nil,
+			},
 		},
 	})
 }

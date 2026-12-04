@@ -233,6 +233,20 @@ func TestAddColon(t *testing.T) {
 			changed:  true,
 		},
 		{
+			// さんどまき reaches AddColon as サンドマキ.
+			name:     "kana town name before the number",
+			input:    "富士市サンドマキ158",
+			expected: "富士市サンドマキ:158",
+			changed:  true,
+		},
+		{
+			// ヒ is the koaza and ヱ the prefix of its parcel number.
+			name:     "katakana koaza and parcel prefix before the number",
+			input:    "羽咋市柳田町ヒヱ145-1",
+			expected: "羽咋市柳田町ヒヱ:145-1",
+			changed:  true,
+		},
+		{
 			// アパ-ト is the town name 公団アパ―ト after dash normalization, not a
 			// katakana address number followed by a branch.
 			name:     "katakana run in a town name is not a number",
