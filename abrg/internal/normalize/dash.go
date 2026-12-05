@@ -32,8 +32,7 @@ var katakanaDash = regexp.MustCompile(`([\d０-９])ー([\d０-９])`)
 // normalized to ー (U+30FC) by NFKC earlier in the pipeline.
 //
 // NOTE: levenshtein.NormalizeUnmatchedNumbers has its own, intentionally
-// smaller dash set for post-processing unmatched remainders (it converts ー
-// unconditionally, which would corrupt katakana words in raw input here).
+// smaller dash set for post-processing unmatched remainders.
 func NormalizeDashes(s string) (string, bool) {
 	original := s
 	variant, prolonged := scanDashBytes(s)
