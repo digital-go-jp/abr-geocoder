@@ -76,6 +76,14 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 	if withoutMubanchi != nil {
 		return withoutMubanchi, nil
 	}
+
+	afterChomeSplit, err := n.tryAfterChomeSplit(ctx, query, normalizedAddr, form, results)
+	if err != nil {
+		return nil, err
+	}
+	if afterChomeSplit != nil {
+		return afterChomeSplit, nil
+	}
 	return results, nil
 }
 
