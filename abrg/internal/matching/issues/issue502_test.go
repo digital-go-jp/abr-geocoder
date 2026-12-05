@@ -71,5 +71,23 @@ func TestIssue502(t *testing.T) {
 			wantUnmatchedAddress: []string{"第-22"},
 			wantStructured:       map[string]any{FieldChome: "一丁目", FieldKoaza: nil},
 		},
+		{
+			// lg_code=182044 machiaza_id=0064103
+			name:                 "issue502-7 [福井県小浜市山王前一丁目第二十二号] number written in kanji",
+			query:                query("福井県小浜市山王前一丁目第二十二号"),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "福井県小浜市山王前一丁目第２２号",
+			wantUnmatchedAddress: nil,
+			wantStructured:       map[string]any{FieldChome: nil, FieldKoaza: "一丁目第２２号"},
+		},
+		{
+			// lg_code=182044 machiaza_id=0064001
+			name:                 "issue502-8 [福井県小浜市山王前一丁目第二十二番地] kanji number written with 番地",
+			query:                query("福井県小浜市山王前一丁目第二十二番地"),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "福井県小浜市山王前一丁目",
+			wantUnmatchedAddress: []string{"第22番地"},
+			wantStructured:       map[string]any{FieldChome: "一丁目", FieldKoaza: nil},
+		},
 	})
 }

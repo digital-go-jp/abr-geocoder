@@ -86,8 +86,10 @@ func (n *Impl) detectBySearchAddr(ctx context.Context, searchAddrWithColon, pref
 	return searchAddrWithColon, nil, nil
 }
 
-// numberedKoazaPattern matches what AddColon leaves of a number that follows 第 after 丁目 (第22号 becomes 第-22).
-var numberedKoazaPattern = regexp.MustCompile(`^第-(\d+)$`)
+// numberedKoazaPattern matches a number between 第 and 号 as it stands after 丁目 in a search address.
+// An arabic number loses 号 to AddColon (第22号 becomes 第-22),
+// and a kanji number keeps it (第二十二号 becomes 第22号).
+var numberedKoazaPattern = regexp.MustCompile(`^第(?:-(\d+)|\d+号)$`)
 
 // wholeTownName returns the town name that base and afterColon spell when read as one name,
 // or "" when afterColon can only be a number.
@@ -108,6 +110,9 @@ func wholeTownName(base, afterColon, normalizedAddr string) string {
 	m := numberedKoazaPattern.FindStringSubmatch(afterColon)
 	if m == nil {
 		return ""
+	}
+	if m[1] == "" {
+		return base + afterColon
 	}
 	if koaza := "第" + m[1] + "号"; strings.Contains(normalizedAddr, koaza) {
 		return base + koaza
