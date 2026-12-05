@@ -114,6 +114,10 @@ const buildingStart = `[^\x00-\x7F室号階棟番館]`
 // and the 十干十二支 that stand in the same position.
 const branchChars = `ぁ-んァ-ヶ甲乙丙丁戊己庚辛壬癸子丑寅卯夘辰巳午未申酉戌亥`
 
+// japaneseChars is the character class of the kana and kanji that may follow a number,
+// as an address suffix (丁目, 番) or as the start of a building name.
+const japaneseChars = `ァ-ヶぁ-ん一-龯`
+
 // -----------------------------------------------------------------------------
 // Bancho (番町) patterns - town names ending with 番町
 // -----------------------------------------------------------------------------
@@ -171,7 +175,9 @@ var (
 	// trailingGo handles: N-M...N号 (trailing 号)
 	trailingGo = regexp.MustCompile(`(\d+-\d+(?:-\d+)*\d+)号$`)
 	// numberBeforeJapanese handles: digit+Japanese-char
-	numberBeforeJapanese = regexp.MustCompile(`(\d)([ァ-ヶぁ-ん一-龯])`)
+	numberBeforeJapanese = regexp.MustCompile(`(\d)([` + japaneseChars + `])`)
+	// lotBeforeJapanese handles: a number at the start, with or without a hyphen before it, that runs into a Japanese-char
+	lotBeforeJapanese = regexp.MustCompile(`^-?\d+[` + japaneseChars + `]`)
 )
 
 // -----------------------------------------------------------------------------
@@ -632,19 +638,31 @@ func addSpaceAfterFirstArabicNumber(s string) (string, bool) {
 // addSpaceAfterNumberBeforeJapanese adds a space after a number when it's
 // followed by Japanese text, unless the text continues the same address token
 // (see sameAddressToken). The scan stops at the first kept token.
+// It starts after a leading 丁目 when a lot number follows the 丁目 and runs into Japanese text,
+// so a chome written in arabic numerals gives the same result as one written in kanji
+// (3丁目235エクセル becomes 3丁目235 エクセル).
 func addSpaceAfterNumberBeforeJapanese(s string) (string, bool) {
 	original := s
 
+	from := 0
+	if matches := numberBeforeJapanese.FindStringSubmatchIndex(s); matches != nil && strings.HasPrefix(s[matches[3]:], "丁目") {
+		lotStart := matches[3] + len("丁目")
+		if lotBeforeJapanese.MatchString(s[lotStart:]) {
+			from = lotStart
+		}
+	}
+
 	for {
-		matches := numberBeforeJapanese.FindStringSubmatchIndex(s)
+		matches := numberBeforeJapanese.FindStringSubmatchIndex(s[from:])
 		if matches == nil {
 			break
 		}
-		if sameAddressToken(s[matches[4]:]) {
+		numberEnd := from + matches[3]
+		if sameAddressToken(s[numberEnd:]) {
 			break
 		}
 		// Add space between number and Japanese text
-		s = s[:matches[3]] + " " + s[matches[3]:]
+		s = s[:numberEnd] + " " + s[numberEnd:]
 	}
 
 	return s, s != original

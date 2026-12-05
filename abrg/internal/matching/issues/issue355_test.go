@@ -57,7 +57,7 @@ func TestIssue355(t *testing.T) {
 			name:                 "issue355-5 [愛知県名古屋市港区東土古町１丁目１光栄荘８] number inside a building name",
 			query:                query("愛知県名古屋市港区東土古町１丁目１光栄荘８"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantUnmatchedAddress: []string{"1光栄荘8"},
+			wantUnmatchedAddress: []string{"1", "光栄荘8"},
 			wantStructured:       map[string]any{FieldPrcNum1: nil, FieldBlkNum: nil},
 		},
 		{

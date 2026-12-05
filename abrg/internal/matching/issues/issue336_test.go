@@ -93,10 +93,11 @@ func TestIssue336(t *testing.T) {
 		{
 			// Digits after the first number are a room number, and the katakana in
 			// front of them ends a building name (大通り becomes 大通リ).
-			name:               "issue336-6 [北海道札幌市中央区大通東3丁目1クリーンリバー大通り506] katakana before a room number",
-			query:              query("北海道札幌市中央区大通東3丁目1クリーンリバー大通り506"),
-			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "北海道札幌市中央区大通東３丁目",
+			name:                 "issue336-6 [北海道札幌市中央区大通東3丁目1クリーンリバー大通り506] katakana before a room number",
+			query:                query("北海道札幌市中央区大通東3丁目1クリーンリバー大通り506"),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "北海道札幌市中央区大通東３丁目",
+			wantUnmatchedAddress: []string{"1", "クリーンリバー大通り506"},
 			wantStructured: map[string]any{
 				FieldPref:    "北海道",
 				FieldCity:    "札幌市",
