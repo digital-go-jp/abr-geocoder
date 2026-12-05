@@ -2,6 +2,7 @@ package matching
 
 import (
 	"context"
+	"regexp"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
@@ -47,12 +48,9 @@ func (n *Impl) detectBasicResultsWithBasic(ctx context.Context, normalizedAddr, 
 func (n *Impl) detectBySearchAddr(ctx context.Context, searchAddrWithColon, pref, normalizedAddr string, category model.Category) (string, []model.MatchedResult, error) {
 	searchAddrBase, afterColon, hasColon := strings.Cut(searchAddrWithColon, ":")
 
-	// A name at the end is cut off as a number when it is written in katakana (立田町:ギロ)
-	// or follows 丁目 (京町8@:横町),
-	// but it may be the end of a town name.
+	// The end of a town name may be cut off as a number.
 	// The whole name is looked up first, so a town written in full matches exactly.
-	if hasColon && afterColon != "" && !strings.ContainsAny(afterColon, "0123456789") {
-		wholeName := searchAddrBase + afterColon
+	if wholeName := wholeTownName(searchAddrBase, afterColon, normalizedAddr); wholeName != "" {
 		basicResults, err := queryAddressResults(ctx, n.repo, wholeName, pref, normalizedAddr, lotQuery{category: category})
 		if err != nil {
 			return searchAddrWithColon, nil, err
@@ -86,6 +84,40 @@ func (n *Impl) detectBySearchAddr(ctx context.Context, searchAddrWithColon, pref
 	}
 
 	return searchAddrWithColon, nil, nil
+}
+
+// numberedKoazaPattern matches a number between 第 and 号 as it stands after 丁目 in a search address.
+// An arabic number loses 号 to AddColon (第22号 becomes 第-22),
+// and a kanji number keeps it (第二十二号 becomes 第22号).
+var numberedKoazaPattern = regexp.MustCompile(`^第(?:-(\d+)|\d+号)$`)
+
+// wholeTownName returns the town name that base and afterColon spell when read as one name,
+// or "" when afterColon can only be a number.
+// A name is cut off as a number when it is written in katakana (立田町:ギロ),
+// follows 丁目 (京町8@:横町),
+// or is a number between 第 and 号 after 丁目 (山王前1@:第-22 for 山王前一丁目第２２号).
+// 第22番地 leaves the same 第-22, so normalizedAddr tells whether the address writes 号.
+func wholeTownName(base, afterColon, normalizedAddr string) string {
+	if afterColon == "" {
+		return ""
+	}
+	if !strings.ContainsAny(afterColon, "0123456789") {
+		return base + afterColon
+	}
+	if !strings.HasSuffix(base, "@") {
+		return ""
+	}
+	m := numberedKoazaPattern.FindStringSubmatch(afterColon)
+	if m == nil {
+		return ""
+	}
+	if m[1] == "" {
+		return base + afterColon
+	}
+	if koaza := "第" + m[1] + "号"; strings.Contains(normalizedAddr, koaza) {
+		return base + koaza
+	}
+	return ""
 }
 
 // selectSearchAddr chooses between searchAddrWithColon and modifiedSearchAddr.
