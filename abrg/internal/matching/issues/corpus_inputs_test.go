@@ -14,14 +14,14 @@ func TestCorpusInputs(t *testing.T) {
 	}
 	tests := []normalizeTestCase{
 		{
-			// A hyphen right after 丁目 opens the block number, and the building
+			// A hyphen right after 丁目 opens the lot number, and the building
 			// name after it stays unmatched.
 			// lg_code=011011 machiaza_id=0064003 is 南3条東3丁目.
 			name:                 "chome followed by hyphen and building",
 			query:                query("北海道札幌市中央区南三条東３丁目－８ラフィネタワー２１０２", model.CategoryAll),
-			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道札幌市中央区南３条東３丁目",
-			wantUnmatchedAddress: []string{"-8ラフィネタワー2102"},
+			wantMatchLevel:       model.MatchLevelParcel,
+			wantMatchedAddress:   "北海道札幌市中央区南３条東３丁目8",
+			wantUnmatchedAddress: []string{"ラフィネタワー2102"},
 		},
 		{
 			// The number before a trailing hyphen is the 丁目.
