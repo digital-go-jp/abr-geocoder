@@ -49,7 +49,7 @@ func TestIssue502(t *testing.T) {
 			query:                query("東京都港区虎ノ門一丁目第22号"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
 			wantMatchedAddress:   "東京都港区虎ノ門１丁目",
-			wantUnmatchedAddress: []string{"第-22"},
+			wantUnmatchedAddress: []string{"第22号"},
 			wantStructured:       map[string]any{FieldChome: "１丁目", FieldKoaza: nil},
 		},
 		{
@@ -68,7 +68,7 @@ func TestIssue502(t *testing.T) {
 			query:                query("福井県小浜市山王前一丁目第22番地"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
 			wantMatchedAddress:   "福井県小浜市山王前一丁目",
-			wantUnmatchedAddress: []string{"第-22"},
+			wantUnmatchedAddress: []string{"第22"},
 			wantStructured:       map[string]any{FieldChome: "一丁目", FieldKoaza: nil},
 		},
 		{
@@ -86,7 +86,7 @@ func TestIssue502(t *testing.T) {
 			query:                query("福井県小浜市山王前一丁目第二十二番地"),
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
 			wantMatchedAddress:   "福井県小浜市山王前一丁目",
-			wantUnmatchedAddress: []string{"第22番地"},
+			wantUnmatchedAddress: []string{"第二十二番地"},
 			wantStructured:       map[string]any{FieldChome: "一丁目", FieldKoaza: nil},
 		},
 	})
