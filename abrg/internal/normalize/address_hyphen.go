@@ -637,7 +637,7 @@ func addSpaceAfterFirstArabicNumber(s string) (string, bool) {
 
 // addSpaceAfterNumberBeforeJapanese adds a space after a number when it's
 // followed by Japanese text, unless the text continues the same address token
-// (see sameAddressToken). The scan stops at the first kept token.
+// (see SameAddressToken). The scan stops at the first kept token.
 // It starts after a leading 丁目 when a lot number follows the 丁目 and runs into Japanese text,
 // so a chome written in arabic numerals gives the same result as one written in kanji
 // (3丁目235エクセル becomes 3丁目235 エクセル).
@@ -658,7 +658,7 @@ func addSpaceAfterNumberBeforeJapanese(s string) (string, bool) {
 			break
 		}
 		numberEnd := from + matches[3]
-		if sameAddressToken(s[numberEnd:]) {
+		if SameAddressToken(s[numberEnd:]) {
 			break
 		}
 		// Add space between number and Japanese text
@@ -668,9 +668,9 @@ func addSpaceAfterNumberBeforeJapanese(s string) (string, bool) {
 	return s, s != original
 }
 
-// sameAddressToken reports whether the Japanese text right after a number
-// continues the same address token, so no space is inserted before it.
-func sameAddressToken(after string) bool {
+// SameAddressToken reports whether the Japanese text right after a number continues the same address token (3丁目, 5番地, 2階).
+// Such a number is not split from the text.
+func SameAddressToken(after string) bool {
 	return startsWithAddressComponent(after) || isNoParticleBlock(after) || isKanjiDigitChome(after)
 }
 
