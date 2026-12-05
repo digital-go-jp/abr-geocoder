@@ -4,6 +4,7 @@ package levenshtein
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -234,25 +235,35 @@ func toHalfWidthDigit(r rune) rune {
 // isFullWidthHyphen checks if rune is a full-width hyphen variant.
 //
 // NOTE: intentionally different from the dash set in normalize.NormalizeDashes.
-// That function normalizes raw user input (17 dash variants, ー only between
-// digits); this one post-processes an already-normalized unmatched remainder,
-// so it handles only the variants that survive normalization and converts ー
-// unconditionally (e.g. remainder "2ー3" from a chome split).
+// That function normalizes raw user input (17 dash variants).
+// This one post-processes an already-normalized unmatched remainder,
+// so it handles only the variants that survive normalization.
+// The long vowel mark ー is not in the set, because NormalizeUnmatchedNumbers keeps it after a kana.
 func isFullWidthHyphen(r rune) bool {
-	return r == '−' || r == '－' || r == 'ー' || r == '—' || r == '―'
+	return r == '−' || r == '－' || r == '—' || r == '―'
+}
+
+// isKana reports whether r is a hiragana or a katakana.
+func isKana(r rune) bool {
+	return unicode.In(r, unicode.Hiragana, unicode.Katakana)
 }
 
 // NormalizeUnmatchedNumbers normalizes number patterns in unmatched address.
 //
 //	e.g., "東三分一１９２６番地１" -> "東三分一1926-1"
 //	e.g., "名字八五十2459" -> "名字八五十2459" (no change needed)
+//	e.g., "2ー3センター" -> "2-3センター" (a long vowel mark is kept in a kana word)
 func NormalizeUnmatchedNumbers(s string) string {
 	var result strings.Builder
 	runes := []rune(s)
 	n := len(runes)
 
+	// inKanaWord tells whether the rune before the current one is a kana or a long vowel mark kept after one.
+	inKanaWord := false
 	for i := 0; i < n; i++ {
 		r := runes[i]
+		afterKana := inKanaWord
+		inKanaWord = isKana(r) || (r == 'ー' && afterKana)
 
 		// Full-width digit to half-width
 		if isFullWidthDigit(r) {
@@ -262,6 +273,13 @@ func NormalizeUnmatchedNumbers(s string) string {
 
 		// Full-width hyphen variants to half-width
 		if isFullWidthHyphen(r) {
+			result.WriteRune('-')
+			continue
+		}
+
+		// A long vowel mark after a kana belongs to a word (クリーンアートビル).
+		// Elsewhere it stands for a hyphen (2ー3).
+		if r == 'ー' && !afterKana {
 			result.WriteRune('-')
 			continue
 		}
