@@ -9,6 +9,7 @@ import (
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
 
@@ -82,6 +83,9 @@ func ExtractUnmatchedParts(addr Addresses) []string {
 		after, isPrefix := strings.CutPrefix(standardizedAddrPart, matchedAddr)
 		if isPrefix {
 			unmatchedAddr = after
+		} else if sameName(standardizedAddrPart, matchedAddr) {
+			// The input writes the matched name in another form (五の三 for 五之三), so nothing is left over.
+			unmatchedAddr = ""
 		} else {
 			// The input and matchedAddr are spelled differently, so the remainder
 			// cannot be located by position. Take the trailing numbers instead.
@@ -101,6 +105,13 @@ func ExtractUnmatchedParts(addr Addresses) []string {
 	}
 
 	return unmatchedParts
+}
+
+// sameName reports whether a and b are one name written in forms that the search treats as equal.
+func sameName(a, b string) bool {
+	normalizedA, _ := transform.TextForDB(a)
+	normalizedB, _ := transform.TextForDB(b)
+	return normalizedA == normalizedB
 }
 
 // SplitStandardizedAddress splits a space-delimited standardized address into
@@ -133,7 +144,7 @@ func extractUnmatchedWithColon(originalAddr, standardizedAddrPart, matchedAddr, 
 	if after, found := strings.CutPrefix(standardizedAddrPart, matchedAddr); found && afterColon != "" {
 		trimmed := strings.TrimSuffix(after, afterColon)
 		if trimmed != "" && trimmed != after {
-			trimmed = stripAzaMarker(trimmed)
+			trimmed = StripAzaMarker(trimmed)
 			if trimmed != "" {
 				unmatchedPrefix = trimmed
 			}
@@ -155,21 +166,19 @@ func extractUnmatchedWithColonAt(originalAddr, standardizedAddrPart, matchedAddr
 	// Extract chome number that comes after @ but before :
 	// e.g., "千代田区紀尾井町1@" -> we need to extract "1"
 	// A leading "@" leaves no room for a chome, so there is nothing to recover.
-	if atIndex := strings.LastIndex(beforeColon, "@"); atIndex <= 0 {
+	if strings.LastIndex(beforeColon, "@") <= 0 {
 		return afterColon
 	}
 
 	parts := strings.Split(beforeColon, "@")
-	if len(parts) < 2 {
-		return afterColon
-	}
 
 	// Find the chome number at the end of the part before @
 	beforeAt := parts[0]
 	// Extract trailing digits from beforeAt (e.g., "千代田区紀尾井町1" -> "1")
 	chomeNum := util.ExtractChomeDigits(beforeAt)
 
-	// Get the part after @ (e.g., "大阪市中央区久太郎町4@渡辺" -> "渡辺")
+	// Get the part after @ (e.g., "大阪市中央区久太郎町4@渡辺" -> "渡辺").
+	// Only the text up to a second @ is kept.
 	afterAt := parts[1]
 
 	if chomeNum != "" {
@@ -199,8 +208,8 @@ func extractUnmatchedWithColonAt(originalAddr, standardizedAddrPart, matchedAddr
 			// Found the pattern in standardizedAddrPart
 			afterChome := standardizedAddrPart[idx+len(pattern):]
 
-			// Check if user explicitly specified "X丁目"
-			hasChomeInOriginal := strings.Contains(originalAddr, pattern) || strings.Contains(originalAddr, "丁目")
+			// Check if the user wrote a chome ("X丁目") in the address
+			hasChomeInOriginal := strings.Contains(originalAddr, "丁目")
 			if hasChomeInOriginal && afterChome == afterColon && !strings.Contains(afterColon, "-") {
 				// Chome was NOT matched, include it in unmatched
 				return standardizedAddrPart[idx:]
@@ -366,7 +375,7 @@ func extractUnmatchedWithAt(searchAddr string) string {
 	return ""
 }
 
-// stripAzaMarker strips the "字" (aza) prefix from an unmatched address component
+// StripAzaMarker strips the "字" (aza) prefix from an unmatched address component
 // when it is a marker rather than part of the place name.
 //
 // s is the koaza with the lot number already split off by the caller, so the
@@ -378,10 +387,7 @@ func extractUnmatchedWithAt(searchAddr string) string {
 //     where "字" introduces the number (e.g. "字家六" → "家六")
 //
 // Preserves "字" when the remaining text is a place name (e.g. "字上ノ原", "字堤下").
-//
-// levenshtein.extractUnmatchedSegments is the sibling rule for input that still
-// carries the lot number, which is why it keys on digits instead.
-func stripAzaMarker(s string) string {
+func StripAzaMarker(s string) string {
 	if !strings.HasPrefix(s, "字") {
 		return s
 	}

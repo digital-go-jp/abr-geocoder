@@ -17,7 +17,9 @@ import (
 // 北海道の殖民地割の「線」表記が正しく保持されるべき
 func TestIssue191(t *testing.T) {
 	runNormalizeTests(t, []normalizeTestCase{
-		// status_flg=0 のためコメントアウト (lg_code=012203, koaza=北一線)
+		// Disabled: 士別市 has no 北1線 directly under the city.
+		// It exists only as a koaza of 温根別町 (lg_code=012203, machiaza_id=0010122),
+		// which issue191-1a covers.
 		// {
 		// 	name: "issue191-1 [士別市北一線]",
 		// 	query: model.MatchQuery{
@@ -44,7 +46,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道士別市温根別町北1線",
+			wantMatchedAddress:   "北海道士別市温根別町北１線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -55,7 +57,7 @@ func TestIssue191(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "温根別町",
 				FieldChome:        nil,
-				FieldKoaza:        "北1線",
+				FieldKoaza:        "北１線",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -73,7 +75,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
-			wantMatchedAddress:   "北海道釧路市新野7線",
+			wantMatchedAddress:   "北海道釧路市新野７線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -82,7 +84,7 @@ func TestIssue191(t *testing.T) {
 				FieldWard:         nil,
 				FieldMachiazaDist: nil,
 				FieldKyotoSt:      nil,
-				FieldOazaCho:      "新野7線",
+				FieldOazaCho:      "新野７線",
 				FieldChome:        nil,
 				FieldKoaza:        nil,
 				FieldBlkNum:       nil,
@@ -102,7 +104,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道厚岸郡浜中町大字後静村字姉別原野南9線",
+			wantMatchedAddress:   "北海道厚岸郡浜中町大字後静村字姉別原野南９線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -113,7 +115,7 @@ func TestIssue191(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "大字後静村",
 				FieldChome:        nil,
-				FieldKoaza:        "字姉別原野南9線",
+				FieldKoaza:        "字姉別原野南９線",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -133,7 +135,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道厚岸郡浜中町大字浜中村字茶内原野西21線",
+			wantMatchedAddress:   "北海道厚岸郡浜中町大字浜中村字茶内原野西２１線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -144,7 +146,7 @@ func TestIssue191(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "大字浜中村",
 				FieldChome:        nil,
-				FieldKoaza:        "字茶内原野西21線",
+				FieldKoaza:        "字茶内原野西２１線",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -163,7 +165,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "北海道厚岸郡浜中町大字浜中村字茶内原野西21線",
+			wantMatchedAddress:   "北海道厚岸郡浜中町大字浜中村字茶内原野西２１線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -174,7 +176,7 @@ func TestIssue191(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "大字浜中村",
 				FieldChome:        nil,
-				FieldKoaza:        "字茶内原野西21線",
+				FieldKoaza:        "字茶内原野西２１線",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -193,7 +195,7 @@ func TestIssue191(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
-			wantMatchedAddress:   "北海道釧路市新野8線",
+			wantMatchedAddress:   "北海道釧路市新野８線",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "北海道",
@@ -202,7 +204,7 @@ func TestIssue191(t *testing.T) {
 				FieldWard:         nil,
 				FieldMachiazaDist: nil,
 				FieldKyotoSt:      nil,
-				FieldOazaCho:      "新野8線",
+				FieldOazaCho:      "新野８線",
 				FieldChome:        nil,
 				FieldKoaza:        nil,
 				FieldBlkNum:       nil,

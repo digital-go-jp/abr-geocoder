@@ -1,12 +1,15 @@
 package repository
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
-	"strconv"
+	"slices"
 	"strings"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
@@ -17,24 +20,115 @@ const basicColumns = `normalized_address, lg_code, machiaza_id, rsdt_addr_flg,
 	pref, county, city, ward, kyoto_st, oaza_cho, chome, koaza, machiaza_dist,
 	has_chome, parcel_count, rsdtdsp_count, ` + coordColumns
 
-// FindBasicByAddress searches cache_machiaza by normalized_address.
+// basicByAddressQuery holds only the equality filter on normalized_address.
+// DuckDB reads idx_machiaza_normalized only when no other filter is in the WHERE clause,
+// so the prefecture filter is applied in Go.
+const basicByAddressQuery = "SELECT " + basicColumns + " FROM cache_machiaza WHERE normalized_address = ?"
+
+// FindBasicByAddress returns up to params.Limit cache_machiaza rows with normalized_address params.Address in params.PrefCode,
+// ordered as orderBasicResults orders them.
 func (r *DB) FindBasicByAddress(ctx context.Context, params BasicSearchParams) ([]BasicResult, error) {
-	query := "SELECT " + basicColumns + " FROM cache_machiaza WHERE normalized_address = ?"
-
-	args := []any{params.Address}
-	if params.PrefCode != "" && params.PrefCode != model.All {
-		query += " AND pref_code = ?"
-		args = append(args, params.PrefCode)
-	}
-
-	query += " ORDER BY (parcel_count + rsdtdsp_count) DESC, machiaza_id DESC, lg_code, rsdt_addr_flg LIMIT ?"
-	args = append(args, params.Limit)
-
-	results, err := queryRows(ctx, r.db, query, args, params.Limit, scanBasicResultRow)
+	results, err := queryRows(ctx, r.db, basicByAddressQuery, []any{params.Address}, params.Limit, scanBasicResultRow)
 	if err != nil {
 		return nil, fmt.Errorf("find basic by address %q: %w", params.Address, err)
 	}
-	return results, nil
+	// One address matches a few rows, and sorting them here is faster than ORDER BY in the query.
+	return orderBasicResults(filterBasicByPref(results, params.PrefCode), params.Limit), nil
+}
+
+// filterBasicByPref returns the rows whose lg_code lies in prefCode, reusing the backing array of results.
+func filterBasicByPref(results []BasicResult, prefCode string) []BasicResult {
+	return slices.DeleteFunc(results, func(br BasicResult) bool { return !model.InPref(br.LgCode, prefCode) })
+}
+
+// orderBasicResults sorts results and returns the first limit of them.
+// The order is parcel_count + rsdtdsp_count descending, machiaza_id descending, lg_code,
+// then rsdt_addr_flg with null last.
+func orderBasicResults(results []BasicResult, limit int) []BasicResult {
+	slices.SortStableFunc(results, func(a, b BasicResult) int {
+		return cmp.Or(
+			cmp.Compare(b.ParcelCount+b.RsdtdspCount, a.ParcelCount+a.RsdtdspCount),
+			strings.Compare(b.MachiazaID, a.MachiazaID),
+			strings.Compare(a.LgCode, b.LgCode),
+			compareNullLast(a.RsdtAddrFlg, b.RsdtAddrFlg),
+		)
+	})
+	return results[:min(limit, len(results))]
+}
+
+// compareNullLast compares two optional strings, ordering nil after every value.
+func compareNullLast(a, b *string) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	}
+	return strings.Compare(*a, *b)
+}
+
+// ChomeName returns the chome of a machiaza as ABR writes it.
+// It returns nil when the cache has no such machiaza or the machiaza has no chome.
+func (r *DB) ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error) {
+	var chome string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT chome FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ? AND chome IS NOT NULL LIMIT 1",
+		lgCode, machiazaID,
+	).Scan(&chome)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("chome name lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
+	}
+	return &chome, nil
+}
+
+// MachiazaRow is what the cache records about a machiaza apart from its name.
+type MachiazaRow struct {
+	// ParcelCount is the number of lots filed under the machiaza.
+	ParcelCount int
+	// RsdtAddrFlg is nil when the machiaza has rows with either flag.
+	RsdtAddrFlg *string
+}
+
+// MachiazaRow returns the record of a machiaza.
+// It returns nil when the cache has no such machiaza.
+func (r *DB) MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*MachiazaRow, error) {
+	var count sql.NullInt64
+	var flg sql.NullString
+	err := r.db.QueryRowContext(ctx,
+		`SELECT max(parcel_count),
+			CASE WHEN min(rsdt_addr_flg) = max(rsdt_addr_flg) THEN CAST(min(rsdt_addr_flg) AS VARCHAR) END
+		FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ?`,
+		lgCode, machiazaID,
+	).Scan(&count, &flg)
+	if err != nil {
+		return nil, fmt.Errorf("machiaza row lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
+	}
+	if !count.Valid {
+		return nil, nil
+	}
+	row := &MachiazaRow{ParcelCount: int(count.Int64)}
+	if flg.Valid {
+		row.RsdtAddrFlg = &flg.String
+	}
+	return row, nil
+}
+
+// narrowASCII returns s with full-width ASCII narrowed.
+// It returns s itself when nothing changes.
+func narrowASCII(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	narrowed := char.NarrowASCII(*s)
+	if narrowed == *s {
+		return s
+	}
+	return &narrowed
 }
 
 // scanBasicResultRow scans a row matching basicColumns into a BasicResult.
@@ -57,6 +151,13 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	); err != nil {
 		return BasicResult{}, err
 	}
+	abrNames := model.MachiazaNames{
+		KyotoSt:      scanOpt(kyotoSt),
+		OazaCho:      scanOpt(oazaCho),
+		Chome:        scanOpt(chome),
+		Koaza:        scanOpt(koaza),
+		MachiazaDist: scanOpt(machiazaDist),
+	}
 	return BasicResult{
 		NormalizedAddress: scanStr(stdAddr),
 		LgCode:            scanStr(lgCode),
@@ -66,11 +167,12 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 		County:            scanOpt(county),
 		City:              scanStr(city),
 		Ward:              scanOpt(ward),
-		KyotoSt:           scanOpt(kyotoSt),
-		OazaCho:           scanOpt(oazaCho),
-		Chome:             scanOpt(chome),
-		Koaza:             scanOpt(koaza),
-		MachiazaDist:      scanOpt(machiazaDist),
+		KyotoSt:           narrowASCII(abrNames.KyotoSt),
+		OazaCho:           narrowASCII(abrNames.OazaCho),
+		Chome:             narrowASCII(abrNames.Chome),
+		Koaza:             narrowASCII(abrNames.Koaza),
+		MachiazaDist:      narrowASCII(abrNames.MachiazaDist),
+		ABRNames:          abrNames,
 		HasChome:          hasChome.Valid && hasChome.Bool,
 		ParcelCount:       int(parcelCount.Int64),
 		RsdtdspCount:      int(rsdtdspCount.Int64),
@@ -148,8 +250,8 @@ func extractChomeFilter(searchAddr string) (string, string) {
 	if digits == "" {
 		return "", ""
 	}
-	chomeNum, err := strconv.Atoi(digits)
-	if err != nil || chomeNum <= 0 || chomeNum > model.MaxChomeNumber {
+	chomeNum, ok := model.ParseChomeNumber(digits)
+	if !ok {
 		return "", ""
 	}
 	return " AND substr(machiaza_id, 5, 3) = ?", fmt.Sprintf("%03d", chomeNum)

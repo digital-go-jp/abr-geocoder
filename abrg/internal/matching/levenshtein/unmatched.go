@@ -4,6 +4,7 @@ package levenshtein
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -62,9 +63,7 @@ func adjustSearchAddrForChome(addr *model.StructuredAddress, searchNumbers, sear
 	if addr.Chome == nil {
 		return searchAddr
 	}
-	chome := *addr.Chome
-	chomeNum := util.StripChomeSuffix(chome)
-	chomeNum, _ = transform.KanjiToArabic(chomeNum)
+	chomeNum := chomeNumber(*addr.Chome)
 
 	if remaining, found := strings.CutPrefix(searchNumbers, chomeNum+"-"); found {
 		return remaining
@@ -78,7 +77,6 @@ func adjustSearchAddrForChome(addr *model.StructuredAddress, searchNumbers, sear
 func extractUnmatchedAddress(
 	searchNumbers string,
 	addr *model.StructuredAddress,
-	category model.Category,
 	searchAddr string,
 	normalizedAddr string,
 	matchedAddr string,
@@ -111,7 +109,7 @@ func extractUnmatchedAddress(
 	}
 
 	// No number to match
-	if category == model.CategoryBasic && strings.Contains(searchAddr, "@") {
+	if strings.Contains(searchAddr, "@") {
 		return unmatched.ExtractUnmatchedParts(unmatched.Addresses{Normalized: normalizedAddr, Matched: matchedAddr, Search: searchAddr})
 	}
 
@@ -173,18 +171,14 @@ func extractUnmatchedSegments(originalAddr, matchedAddr string) []string {
 
 	// Post-process unmatchedSuffix
 	if unmatchedSuffix != "" {
-		// unmatchedSuffix is a slice of the user input, so any lot number is still
-		// attached. A digit therefore means a lot number follows the koaza name,
-		// which makes the leading "字" a marker rather than part of the name.
+		// unmatchedSuffix is a slice of the user input, so any lot number is still attached.
+		// The koaza name before it follows the same rule as the fuzzy path,
+		// so both paths report the same unmatched text for the same koaza.
 		// e.g., "字東三分一1926-1" → "東三分一1926-1"
-		// e.g., "字堤下" → "字堤下"
-		// unmatched.stripAzaMarker is the sibling rule for input without the lot number.
-		//
-		// Context-based stripping (e.g. when 大字 is present and koaza is unmatched)
-		// is handled by callers like extractUnmatchedAddress that have structured
-		// address info.
-		if strings.HasPrefix(unmatchedSuffix, "字") && strings.ContainsAny(unmatchedSuffix, "0123456789") {
-			unmatchedSuffix = strings.TrimPrefix(unmatchedSuffix, "字")
+		// e.g., "字ウシロ1110-4" → "字ウシロ1110-4"
+		// A suffix without a lot number keeps "字" as written.
+		if i := strings.IndexAny(unmatchedSuffix, "0123456789"); i >= 0 {
+			unmatchedSuffix = unmatched.StripAzaMarker(unmatchedSuffix[:i]) + unmatchedSuffix[i:]
 		}
 		unmatchedSuffix = NormalizeUnmatchedNumbers(unmatchedSuffix)
 	}
@@ -241,25 +235,35 @@ func toHalfWidthDigit(r rune) rune {
 // isFullWidthHyphen checks if rune is a full-width hyphen variant.
 //
 // NOTE: intentionally different from the dash set in normalize.NormalizeDashes.
-// That function normalizes raw user input (17 dash variants, ー only between
-// digits); this one post-processes an already-normalized unmatched remainder,
-// so it handles only the variants that survive normalization and converts ー
-// unconditionally (e.g. remainder "2ー3" from a chome split).
+// That function normalizes raw user input (17 dash variants).
+// This one post-processes an already-normalized unmatched remainder,
+// so it handles only the variants that survive normalization.
+// The long vowel mark ー is not in the set, because NormalizeUnmatchedNumbers keeps it after a kana.
 func isFullWidthHyphen(r rune) bool {
-	return r == '−' || r == '－' || r == 'ー' || r == '—' || r == '―'
+	return r == '−' || r == '－' || r == '—' || r == '―'
+}
+
+// isKana reports whether r is a hiragana or a katakana.
+func isKana(r rune) bool {
+	return unicode.In(r, unicode.Hiragana, unicode.Katakana)
 }
 
 // NormalizeUnmatchedNumbers normalizes number patterns in unmatched address.
 //
 //	e.g., "東三分一１９２６番地１" -> "東三分一1926-1"
 //	e.g., "名字八五十2459" -> "名字八五十2459" (no change needed)
+//	e.g., "2ー3センター" -> "2-3センター" (a long vowel mark is kept in a kana word)
 func NormalizeUnmatchedNumbers(s string) string {
 	var result strings.Builder
 	runes := []rune(s)
 	n := len(runes)
 
+	// inKanaWord tells whether the rune before the current one is a kana or a long vowel mark kept after one.
+	inKanaWord := false
 	for i := 0; i < n; i++ {
 		r := runes[i]
+		afterKana := inKanaWord
+		inKanaWord = isKana(r) || (r == 'ー' && afterKana)
 
 		// Full-width digit to half-width
 		if isFullWidthDigit(r) {
@@ -269,6 +273,13 @@ func NormalizeUnmatchedNumbers(s string) string {
 
 		// Full-width hyphen variants to half-width
 		if isFullWidthHyphen(r) {
+			result.WriteRune('-')
+			continue
+		}
+
+		// A long vowel mark after a kana belongs to a word (クリーンアートビル).
+		// Elsewhere it stands for a hyphen (2ー3).
+		if r == 'ー' && !afterKana {
 			result.WriteRune('-')
 			continue
 		}

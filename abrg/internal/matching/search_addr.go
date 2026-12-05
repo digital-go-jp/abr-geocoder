@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
@@ -77,7 +78,7 @@ func convertColonToChome(parsed parsedAddress) parsedAddress {
 	}
 
 	firstNum := extractFirstNumber(parsed.Numbers[0])
-	if firstNum == "" {
+	if _, ok := model.ParseChomeNumber(firstNum); !ok {
 		return parsed
 	}
 
@@ -85,10 +86,18 @@ func convertColonToChome(parsed parsedAddress) parsedAddress {
 	result := parsed
 	result.Chome = firstNum
 	result.HasChome = true
+	result.ChomeFromNumber = true
 	result.Numbers = parsed.Numbers[1:]
 	result.LeadingHyphen = false // Leading hyphen was before the first number, now consumed
 
 	return result
+}
+
+// convertedToChome returns convertColonToChome(parsed) and whether it read the
+// first number as a chome.
+func convertedToChome(parsed parsedAddress) (parsedAddress, bool) {
+	converted := convertColonToChome(parsed)
+	return converted, converted.HasChome != parsed.HasChome
 }
 
 // startsWithAlphaOrKatakana checks if the string starts with A-Z or katakana.
@@ -97,5 +106,5 @@ func startsWithAlphaOrKatakana(s string) bool {
 		return false
 	}
 	r, _ := utf8.DecodeRuneInString(s)
-	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= 'ア' && r <= 'ン')
+	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || char.IsKatakanaNumberChar(r)
 }

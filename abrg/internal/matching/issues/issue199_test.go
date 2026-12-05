@@ -18,6 +18,8 @@ import (
 // - 「壱〇壱部」→「10 壱部」または「壱〇 壱部」（スペースが誤挿入される）
 //
 // 町字・小字に含まれる漢数字は地名の一部として扱い、算用数字に変換すべきでない
+// A koaza that ABR registers in Arabic digits (門前町暮坂 107) is the exception:
+// the kanji input is converted to reach it.
 func TestIssue199(t *testing.T) {
 	runNormalizeTests(t, []normalizeTestCase{
 		// === 珠洲市: 〇を含む小字で末尾に「部」がつくケース ===
@@ -369,7 +371,7 @@ func TestIssue199(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県輪島市門前町暮坂107",
+			wantMatchedAddress:   "石川県輪島市門前町暮坂１０７",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "石川県",
@@ -380,7 +382,7 @@ func TestIssue199(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "門前町暮坂",
 				FieldChome:        nil,
-				FieldKoaza:        "107",
+				FieldKoaza:        "１０７",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -399,7 +401,7 @@ func TestIssue199(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県輪島市門前町暮坂109",
+			wantMatchedAddress:   "石川県輪島市門前町暮坂１０９",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "石川県",
@@ -410,7 +412,7 @@ func TestIssue199(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "門前町暮坂",
 				FieldChome:        nil,
-				FieldKoaza:        "109",
+				FieldKoaza:        "１０９",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,
@@ -429,7 +431,7 @@ func TestIssue199(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県輪島市門前町暮坂105",
+			wantMatchedAddress:   "石川県輪島市門前町暮坂１０５",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "石川県",
@@ -440,7 +442,7 @@ func TestIssue199(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "門前町暮坂",
 				FieldChome:        nil,
-				FieldKoaza:        "105",
+				FieldKoaza:        "１０５",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,

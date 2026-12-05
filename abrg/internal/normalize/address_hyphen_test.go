@@ -9,6 +9,36 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 		expected string
 		changed  bool
 	}{
+		{
+			name:     "番の+建物名",
+			input:    "西初石2丁目926番の3プライムガーデン初石615",
+			expected: "西初石2丁目926-3 プライムガーデン初石615",
+			changed:  true,
+		},
+		{
+			name:     "番地の+建物名",
+			input:    "字新川440番地の7グリーンハイツ川花3-F",
+			expected: "字新川440-7 グリーンハイツ川花3-F",
+			changed:  true,
+		},
+		{
+			name:     "番地ノ+建物名",
+			input:    "字新川440番地ノ7グリーンハイツ川花3-F",
+			expected: "字新川440-7 グリーンハイツ川花3-F",
+			changed:  true,
+		},
+		{
+			name:     "番地の+枝番の続き",
+			input:    "字新川440番地の7-2",
+			expected: "字新川440-7-2",
+			changed:  true,
+		},
+		{
+			name:     "番の+階",
+			input:    "西初石2丁目926番の3階",
+			expected: "西初石2丁目926-3階",
+			changed:  true,
+		},
 		// banchi/ - 番地パターン
 		{
 			name:     "banchi/N番地N号_基本",
@@ -20,6 +50,30 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			name:     "banchi/N番地N棟_建物番号",
 			input:    "1番地1棟301号",
 			expected: "1 1棟301号",
+			changed:  true,
+		},
+		{
+			name:     "banchi/N番地M-階",
+			input:    "9番地15-1F",
+			expected: "9-15 -1F",
+			changed:  true,
+		},
+		{
+			name:     "banchi/N番地M-階号室",
+			input:    "1番地8-2階8号室",
+			expected: "1-8 -2階8号室",
+			changed:  true,
+		},
+		{
+			name:     "banchi/N番地M-建物名",
+			input:    "18番地11-レクセルマンション船橋303号",
+			expected: "18-11 -レクセルマンション船橋303号",
+			changed:  true,
+		},
+		{
+			name:     "banchi/N番地M-英字の建物名",
+			input:    "6番地11-Gポイントビル6階",
+			expected: "6-11 -Gポイントビル6階",
 			changed:  true,
 		},
 		{
@@ -225,6 +279,54 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			changed:  true,
 		},
 		{
+			name:     "ban/N番M+号で終わる建物名",
+			input:    "東京都世田谷区奥沢五丁目7番14コーポ303号",
+			expected: "東京都世田谷区奥沢五丁目7-14 コーポ303号",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M+数字を含み号で終わる建物名",
+			input:    "東京都世田谷区奥沢五丁目7番14自由ヶ丘第2コーポ303号",
+			expected: "東京都世田谷区奥沢五丁目7-14 自由ヶ丘第2コーポ303号",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M-P+号で終わる建物名",
+			input:    "東京都世田谷区奥沢五丁目7番14-1コーポ303号",
+			expected: "東京都世田谷区奥沢五丁目7-14-1 コーポ303号",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M-P-Q+号で終わる建物名",
+			input:    "東京都世田谷区奥沢五丁目7番14-1-2コーポ303号",
+			expected: "東京都世田谷区奥沢五丁目7-14-1-2 コーポ303号",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M-P室_部屋番号",
+			input:    "山形県鶴岡市新形町7番20-9室",
+			expected: "山形県鶴岡市新形町7-20-9室",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M-P英字室_部屋番号",
+			input:    "山形県鶴岡市新形町7番20-9A室",
+			expected: "山形県鶴岡市新形町7-20-9A室",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M-P番館",
+			input:    "山形県鶴岡市新形町7番20-9番館",
+			expected: "山形県鶴岡市新形町7-20-9番館",
+			changed:  true,
+		},
+		{
+			name:     "ban/N番M+数字と棟を含む建物名",
+			input:    "東京都世田谷区奥沢五丁目7番14コーポ3棟303号",
+			expected: "東京都世田谷区奥沢五丁目7-14 コーポ3棟303号",
+			changed:  true,
+		},
+		{
 			name:     "ban/N番+建物名_同番号",
 			input:    "神戸市中央区江戸町104番江戸町104ビル4階",
 			expected: "神戸市中央区江戸町104 江戸町104ビル4階",
@@ -362,6 +464,12 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			name:     "bancho/三番町N+建物名",
 			input:    "東京都千代田区三番町12大妻女子大学",
 			expected: "東京都千代田区三番町12 大妻女子大学",
+			changed:  true,
+		},
+		{
+			name:     "bancho/二番町N番地M-建物名",
+			input:    "東京都千代田区二番町1番地2-番町ハイム404号室",
+			expected: "東京都千代田区二番町1-2 -番町ハイム404号室",
 			changed:  true,
 		},
 		{
@@ -673,6 +781,60 @@ func TestAddSpaceAfterNumberBeforeJapanese(t *testing.T) {
 			name:     "number before 丁目 (should not add space)",
 			input:    "1丁目",
 			expected: "1丁目",
+			changed:  false,
+		},
+		{
+			name:     "lot number after an arabic chome before a building name",
+			input:    "笹川3丁目235エクセル笹川208",
+			expected: "笹川3丁目235 エクセル笹川208",
+			changed:  true,
+		},
+		{
+			name:     "lot number after an arabic chome before a kanji building name",
+			input:    "塩浜本町1丁目1塩浜地区市民センター内",
+			expected: "塩浜本町1丁目1 塩浜地区市民センター内",
+			changed:  true,
+		},
+		{
+			name:     "lot number after an arabic chome followed by 番 (should not add space)",
+			input:    "港島南町2丁目2番先端医療センター内",
+			expected: "港島南町2丁目2番先端医療センター内",
+			changed:  false,
+		},
+		{
+			name:     "number inside a building name after an arabic chome (should not add space)",
+			input:    "上野4丁目4Hirokouji2000ビル1F",
+			expected: "上野4丁目4Hirokouji2000ビル1F",
+			changed:  false,
+		},
+		{
+			name:     "building name right after an arabic chome (should not add space)",
+			input:    "北25条西4丁目チサンマンション第11札幌304号",
+			expected: "北25条西4丁目チサンマンション第11札幌304号",
+			changed:  false,
+		},
+		{
+			name:     "lot number after a hyphen that follows an arabic chome",
+			input:    "南三条東3丁目-8ラフィネタワー2102",
+			expected: "南三条東3丁目-8 ラフィネタワー2102",
+			changed:  true,
+		},
+		{
+			name:     "second 丁目 inside a building name (scan stops there)",
+			input:    "笹川3丁目1メゾン5丁目6ハイツ",
+			expected: "笹川3丁目1 メゾン5丁目6ハイツ",
+			changed:  true,
+		},
+		{
+			name:     "second 丁目 inside a building name after a kanji chome (scan stops there)",
+			input:    "笹川三丁目1メゾン5丁目6ハイツ",
+			expected: "笹川三丁目1 メゾン5丁目6ハイツ",
+			changed:  true,
+		},
+		{
+			name:     "arabic number before the chome (scan stops at 条)",
+			input:    "南3条東3丁目8ラフィネタワー2102",
+			expected: "南3条東3丁目8ラフィネタワー2102",
 			changed:  false,
 		},
 		{

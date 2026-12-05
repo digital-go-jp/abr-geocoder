@@ -21,7 +21,7 @@ func TestIssue300(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "福岡県福岡市中央区薬院1丁目",
+			wantMatchedAddress: "福岡県福岡市中央区薬院１丁目",
 			wantStructured: map[string]any{
 				FieldPref:    "福岡県",
 				FieldCity:    "福岡市",
@@ -38,7 +38,7 @@ func TestIssue300(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "大阪府大阪市北区長柄東1丁目",
+			wantMatchedAddress: "大阪府大阪市北区長柄東１丁目",
 			wantStructured: map[string]any{
 				FieldPref: "大阪府",
 				FieldCity: "大阪市",
@@ -54,7 +54,7 @@ func TestIssue300(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:     model.MatchLevelMachiazaDetail,
-			wantMatchedAddress: "大阪府大阪市港区築港1丁目",
+			wantMatchedAddress: "大阪府大阪市港区築港１丁目",
 			wantStructured: map[string]any{
 				FieldPref: "大阪府",
 				FieldCity: "大阪市",
@@ -71,7 +71,7 @@ func TestIssue300(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "東京都中央区銀座1丁目",
+			wantMatchedAddress:   "東京都中央区銀座１丁目",
 			wantUnmatchedAddress: []string{"1"},
 			wantStructured: map[string]any{
 				FieldPref:    "東京都",

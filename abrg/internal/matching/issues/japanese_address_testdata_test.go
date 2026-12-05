@@ -21,7 +21,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -31,7 +31,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "西新宿",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "8",
 				"rsdt_num":      nil,
@@ -52,7 +52,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -62,7 +62,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "西新宿",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "8",
 				"rsdt_num":      nil,
@@ -145,7 +145,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -155,7 +155,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "西新宿",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "8",
 				"rsdt_num":      nil,
@@ -175,7 +175,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -185,7 +185,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "西新宿",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "8",
 				"rsdt_num":      nil,
@@ -206,7 +206,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "東京都新宿区西新宿2丁目8",
+			wantMatchedAddress:   "東京都新宿区西新宿２丁目8",
 			wantUnmatchedAddress: []string{"-1"},
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -216,7 +216,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "西新宿",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "8",
 				"rsdt_num":      nil,
@@ -327,7 +327,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "石川県野々市市三納1丁目1",
+			wantMatchedAddress:   "石川県野々市市三納１丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "石川県",
@@ -337,7 +337,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "三納",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -417,7 +417,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "新潟県十日町市千歳町3丁目3",
+			wantMatchedAddress:   "新潟県十日町市千歳町３丁目3",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "新潟県",
@@ -427,7 +427,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "千歳町",
-				"chome":         "3丁目",
+				"chome":         "３丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -447,7 +447,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "栃木県宇都宮市旭1丁目1-5",
+			wantMatchedAddress:   "栃木県宇都宮市旭１丁目1-5",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "栃木県",
@@ -457,7 +457,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "旭",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      "5",
@@ -479,7 +479,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西1丁目7",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西１丁目7",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "北海道",
@@ -488,8 +488,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"ward":          "中央区",
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
-				"oaza_cho":      "北3条西",
-				"chome":         "1丁目",
+				"oaza_cho":      "北３条西",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -510,7 +510,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西1丁目7",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西１丁目7",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "北海道",
@@ -519,8 +519,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"ward":          "中央区",
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
-				"oaza_cho":      "北3条西",
-				"chome":         "1丁目",
+				"oaza_cho":      "北３条西",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -819,7 +819,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "北海道札幌市中央区北11条西13丁目1",
+			wantMatchedAddress:   "北海道札幌市中央区北１１条西１３丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "北海道",
@@ -828,8 +828,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"ward":          "中央区",
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
-				"oaza_cho":      "北11条西",
-				"chome":         "13丁目",
+				"oaza_cho":      "北１１条西",
+				"chome":         "１３丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      nil,
@@ -1029,7 +1029,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// 字名に「ノ」が含まれる
-			// 入力「久保田字一ノ山１５２３」→「久保田」にマッチし「一ノ山1523」が残る
+			// 入力「久保田字一ノ山１５２３」→「久保田」にマッチし「字一ノ山1523」が残る
 			// DB: 字「一ノ山」はkoazaとして未登録のためmachiaza止まり
 			name: "jat032 [千葉県袖ケ浦市久保田字一ノ山１５２３]",
 			query: model.MatchQuery{
@@ -1040,7 +1040,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "千葉県袖ケ浦市久保田",
-			wantUnmatchedAddress: []string{"一ノ山1523"},
+			wantUnmatchedAddress: []string{"字一ノ山1523"},
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
 				"county":        nil,
@@ -1587,7 +1587,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "北海道紋別郡滝上町字滝ノ上市街地3条通2丁目9-1",
+			wantMatchedAddress:   "北海道紋別郡滝上町字滝ノ上市街地３条通２丁目9-1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "北海道",
@@ -1596,8 +1596,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"ward":          nil,
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
-				"oaza_cho":      "字滝ノ上市街地3条通",
-				"chome":         "2丁目",
+				"oaza_cho":      "字滝ノ上市街地３条通",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -1618,7 +1618,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "愛知県春日井市上条町1丁目",
+			wantMatchedAddress:   "愛知県春日井市上条町１丁目",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "愛知県",
@@ -1628,7 +1628,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "上条町",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -1680,7 +1680,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "愛知県春日井市上ノ町1丁目",
+			wantMatchedAddress:   "愛知県春日井市上ノ町１丁目",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "愛知県",
@@ -1690,7 +1690,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "上ノ町",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -1928,7 +1928,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "京都府南丹市園部町河原町4号",
+			wantMatchedAddress:   "京都府南丹市園部町河原町４号",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "京都府",
@@ -1939,7 +1939,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"kyoto_st":      nil,
 				"oaza_cho":      "園部町河原町",
 				"chome":         nil,
-				"koaza":         "4号",
+				"koaza":         "４号",
 				"blk_num":       nil,
 				"rsdt_num":      nil,
 				"rsdt_num2":     nil,
@@ -2353,7 +2353,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// jat057の補足：「磯」（正しい漢字）+「字下河原」を付けるとmachiazaまで
-			// DB上に「字下河原」がないため、「下河原1137」がunmatchedになる
+			// DB上に「字下河原」がないため、「字下河原1137」がunmatchedになる
 			name: "jat057-2 [長野県千曲市磯部字下河原1137]",
 			query: model.MatchQuery{
 				Address:  "長野県千曲市磯部字下河原1137",
@@ -2363,7 +2363,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "長野県千曲市大字磯部",
-			wantUnmatchedAddress: []string{"下河原1137"},
+			wantUnmatchedAddress: []string{"字下河原1137"},
 			wantStructured: map[string]any{
 				"pref":          "長野県",
 				"county":        nil,
@@ -2385,7 +2385,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		{
 			// 地番に「ハ」「丙」を含む
 			// 入力「嬉野町大字下野字長波須ハ丙１２２４」→「嬉野町大字下野」にマッチ
-			// 「字長波須ハ丙」はDB上に存在しないため、「長波須ハ丙1224」がunmatchedになる
+			// 「字長波須ハ丙」はDB上に存在しないため、「字長波須ハ丙1224」がunmatchedになる
 			name: "jat058 [佐賀県嬉野市嬉野町大字下野字長波須ハ丙１２２４]",
 			query: model.MatchQuery{
 				Address:  "佐賀県嬉野市嬉野町大字下野字長波須ハ丙１２２４",
@@ -2395,7 +2395,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
 			wantMatchedAddress:   "佐賀県嬉野市嬉野町大字下野",
-			wantUnmatchedAddress: []string{"長波須ハ丙1224"},
+			wantUnmatchedAddress: []string{"字長波須ハ丙1224"},
 			wantStructured: map[string]any{
 				"pref":          "佐賀県",
 				"county":        nil,
@@ -2613,7 +2613,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "千葉県千葉市中央区中央1丁目1",
+			wantMatchedAddress:   "千葉県千葉市中央区中央１丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
@@ -2623,7 +2623,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "中央",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      nil,
@@ -2644,7 +2644,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "千葉県千葉市中央区中央1丁目1",
+			wantMatchedAddress:   "千葉県千葉市中央区中央１丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
@@ -2654,7 +2654,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "中央",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      nil,
@@ -2675,7 +2675,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "千葉県千葉市中央区中央1丁目1",
+			wantMatchedAddress:   "千葉県千葉市中央区中央１丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
@@ -2685,7 +2685,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "中央",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      nil,
@@ -2705,7 +2705,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "神奈川県相模原市中央区中央1丁目1",
+			wantMatchedAddress:   "神奈川県相模原市中央区中央１丁目1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "神奈川県",
@@ -2715,7 +2715,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "中央",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      nil,
@@ -2858,7 +2858,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "千葉県浦安市舞浜2丁目11",
+			wantMatchedAddress:   "千葉県浦安市舞浜２丁目11",
 			wantUnmatchedAddress: []string{"ディズニーアンバサダーホテル"},
 			wantStructured: map[string]any{
 				"pref":          "千葉県",
@@ -2868,7 +2868,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "舞浜",
-				"chome":         "2丁目",
+				"chome":         "２丁目",
 				"koaza":         nil,
 				"blk_num":       "11",
 				"rsdt_num":      nil,
@@ -2889,7 +2889,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "新潟県新潟市北区東栄町1丁目1-14",
+			wantMatchedAddress:   "新潟県新潟市北区東栄町１丁目1-14",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "新潟県",
@@ -2899,7 +2899,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": "トウエイチョウ",
 				"kyoto_st":      nil,
 				"oaza_cho":      "東栄町",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       "1",
 				"rsdt_num":      "14",
@@ -3043,7 +3043,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelParcel,
-			wantMatchedAddress:   "東京都府中市府中町1丁目10-5",
+			wantMatchedAddress:   "東京都府中市府中町１丁目10-5",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "東京都",
@@ -3053,7 +3053,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "府中町",
-				"chome":         "1丁目",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,
@@ -3106,7 +3106,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 			// 渡辺は街区名として正しく認識される
 			// AddColonで 久太郎町4丁目渡辺3 -> 久太郎町4丁目:渡辺-3 に変換
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "大阪府大阪市中央区久太郎町4丁目渡辺-3",
+			wantMatchedAddress:   "大阪府大阪市中央区久太郎町４丁目渡辺-3",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "大阪府",
@@ -3116,7 +3116,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "久太郎町",
-				"chome":         "4丁目",
+				"chome":         "４丁目",
 				"koaza":         nil,
 				"blk_num":       "渡辺",
 				"rsdt_num":      "3",
@@ -3128,7 +3128,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// 丁目ではなく「丁」
-			// 「西2丁」を認識、街区止まり（住居番号未マッチ）
+			// lg_code=271411 machiaza_id=0022002
 			name: "jat075 [堺市堺区宿院町西2丁1番1号]",
 			query: model.MatchQuery{
 				Address:  "堺市堺区宿院町西2丁1番1号",
@@ -3136,8 +3136,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Pref:     "all",
 				Limit:    1,
 			},
-			wantMatchLevel:       model.MatchLevelResidentialBlock,
-			wantMatchedAddress:   "大阪府堺市堺区宿院町西2丁1",
+			wantMatchLevel:       model.MatchLevelResidentialDetail,
+			wantMatchedAddress:   "大阪府堺市堺区宿院町西２丁1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "大阪府",
@@ -3147,10 +3147,10 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
 				"oaza_cho":      "宿院町西",
-				"chome":         "2丁",
+				"chome":         "２丁",
 				"koaza":         nil,
 				"blk_num":       "1",
-				"rsdt_num":      nil,
+				"rsdt_num":      "1",
 				"rsdt_num2":     nil,
 				"prc_num1":      nil,
 				"prc_num2":      nil,
@@ -3198,7 +3198,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県加賀市三木町34の",
+			wantMatchedAddress:   "石川県加賀市三木町３４の",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "石川県",
@@ -3209,7 +3209,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"kyoto_st":      nil,
 				"oaza_cho":      "三木町",
 				"chome":         nil,
-				"koaza":         "34の",
+				"koaza":         "３４の",
 				"blk_num":       nil,
 				"rsdt_num":      nil,
 				"rsdt_num2":     nil,

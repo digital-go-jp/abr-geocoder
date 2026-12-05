@@ -30,6 +30,9 @@ func (n *Impl) Match(ctx context.Context, query model.MatchQuery) (*model.MatchR
 	if err != nil {
 		return nil, err
 	}
+	for i := range results {
+		results[i].RestoreABRNames()
+	}
 
 	return &model.MatchResponse{
 		Type:  "MatchResult",
@@ -57,29 +60,66 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 	if err != nil {
 		return nil, err
 	}
-	normalizedAddr, addressType := normalize.NormalizeBasicNormalized(normalizedAddr)
+	form := addressForm{NumberBeforeBan: normalize.NumberBeforeBan(normalizedAddr)}
+	normalizedAddr, form.Type = normalize.NormalizeBasicNormalized(normalizedAddr)
+	normalizedAddr = n.insertCounty(normalizedAddr)
 
-	results, err := n.matchNormalized(ctx, query, normalizedAddr, addressType, false)
+	results, err := n.matchWithWardExpansion(ctx, query, normalizedAddr, form)
 	if err != nil {
 		return nil, err
 	}
 
-	// A ward-only address (e.g. "中区本町") names no city, so retry it with each
-	// city that has such a ward before settling for the result above.
-	expanded, err := n.tryWardExpansion(ctx, query, normalizedAddr, addressType, results)
+	withoutMubanchi, err := n.tryWithoutMubanchi(ctx, query, normalizedAddr, form, results)
+	if err != nil {
+		return nil, err
+	}
+	if withoutMubanchi != nil {
+		return withoutMubanchi, nil
+	}
+
+	afterChomeSplit, err := n.tryAfterChomeSplit(ctx, query, normalizedAddr, form, results)
+	if err != nil {
+		return nil, err
+	}
+	if afterChomeSplit != nil {
+		return afterChomeSplit, nil
+	}
+	return results, nil
+}
+
+// matchWithWardExpansion matches a normalized address, retrying a ward-only
+// address (e.g. "中区本町") with each city that has such a ward when that
+// matches more strongly.
+func (n *Impl) matchWithWardExpansion(ctx context.Context, query model.MatchQuery, normalizedAddr string, form addressForm) ([]model.MatchedResult, error) {
+	results, err := n.matchNormalized(ctx, query, normalizedAddr, form, false)
+	if err != nil {
+		return nil, err
+	}
+
+	expanded, err := n.tryWardExpansion(ctx, query, normalizedAddr, form, results)
 	if err != nil {
 		return nil, err
 	}
 	if expanded != nil {
 		return expanded, nil
 	}
+
+	// A designated city named without its ward (e.g. "熊本市上熊本") stops at
+	// the city, so retry it with each of the city's wards.
+	inserted, err := n.tryWardInsertion(ctx, query, normalizedAddr, form, results)
+	if err != nil {
+		return nil, err
+	}
+	if inserted != nil {
+		return inserted, nil
+	}
 	return results, nil
 }
 
 // matchNormalized runs the matching pipeline over an address already processed
 // by normalize.NormalizeBasicNormalized.
-func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, normalizedAddr string, addressType model.NormalizeCategory, skipLevenshtein bool) ([]model.MatchedResult, error) {
-	pref, searchAddr, basicResults, err := n.detectBasicResultsWithBasic(ctx, normalizedAddr, query.Pref)
+func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, normalizedAddr string, form addressForm, skipLevenshtein bool) ([]model.MatchedResult, error) {
+	pref, searchAddr, basicResults, err := n.detectBasicResultsWithBasic(ctx, normalizedAddr, query.Pref, query.Category)
 	if err != nil {
 		return nil, fmt.Errorf("detect basic results: %w", err)
 	}
@@ -93,24 +133,44 @@ func (n *Impl) matchNormalized(ctx context.Context, query model.MatchQuery, norm
 		return []model.MatchedResult{unmatched.CreateUnmatchedResult(normalizedAddr)}, nil
 	}
 
-	nctx := &normalizeContext{
-		Input: normalizeInput{
-			NormalizedAddr: normalizedAddr,
-			SearchAddr:     parseSearchAddr(searchAddr),
-			Pref:           pref,
-			Limit:          query.Limit,
-			Category:       query.Category,
-			AddressType:    addressType,
-		},
-		State: normalizeState{
-			LgCode:          lgCode,
-			MachiazaID:      machiazaID,
-			BasicResults:    basicResults,
-			SkipLevenshtein: skipLevenshtein,
-		},
+	newContext := func(skipLevenshtein bool) *normalizeContext {
+		return &normalizeContext{
+			Input: normalizeInput{
+				NormalizedAddr: normalizedAddr,
+				SearchAddr:     parseSearchAddr(searchAddr),
+				Pref:           pref,
+				QueryPref:      query.Pref,
+				Limit:          query.Limit,
+				Category:       query.Category,
+				Form:           form,
+			},
+			State: normalizeState{
+				LgCode:          lgCode,
+				MachiazaID:      machiazaID,
+				BasicResults:    basicResults,
+				SkipLevenshtein: skipLevenshtein,
+			},
+		}
 	}
 
-	return n.normalizeByCategory(ctx, nctx, query.Category)
+	results, err := n.normalizeByCategory(ctx, newContext(skipLevenshtein), query.Category)
+	if err != nil || len(basicResults) > 0 || skipLevenshtein {
+		return results, err
+	}
+
+	// A Kyoto address writes streets before the town (七本松通中立売上る一観音町).
+	// When ABR records no such pair of streets and town,
+	// the fuzzy search may answer another town that ABR records under those streets.
+	// The address names a town ABR has, so the answer of the fuzzy search is not taken,
+	// and the address is matched without the fuzzy search.
+	town, err := n.writtenKyotoTown(ctx, searchAddr, pref, normalizedAddr, query.Category)
+	if err != nil {
+		return nil, fmt.Errorf("town without kyoto streets: %w", err)
+	}
+	if town == nil || !namesAnotherTown(results, town) {
+		return results, nil
+	}
+	return n.normalizeByCategory(ctx, newContext(true), query.Category)
 }
 
 func derefString(s *string) string {
@@ -137,7 +197,7 @@ func (n *Impl) normalizeByCategory(ctx context.Context, nctx *normalizeContext, 
 
 	switch category {
 	case model.CategoryBasic:
-		return n.handleFallback(ctx, nctx)
+		return n.normalizeBasic(ctx, nctx)
 	case model.CategoryResidential:
 		if !n.hasResidential {
 			return nil, fmt.Errorf("residential %w", ErrDataUnavailable)

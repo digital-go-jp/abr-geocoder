@@ -36,6 +36,14 @@ func (failingQuerier) FindBasicByAddress(context.Context, repository.BasicSearch
 	return nil, errQueryFailed
 }
 
+func (failingQuerier) ParcelLotMatch(context.Context, string, string, string, string) (repository.LotMatch, error) {
+	return 0, errQueryFailed
+}
+
+func (failingQuerier) ResidentialLotMatch(context.Context, string, string, string, string) (repository.LotMatch, error) {
+	return 0, errQueryFailed
+}
+
 func (failingQuerier) FindBasicByLevenshtein(context.Context, repository.LevenshteinParams) ([]repository.BasicResult, error) {
 	return nil, errQueryFailed
 }
@@ -45,6 +53,14 @@ func (failingQuerier) FindBasicByPrefix(context.Context, repository.PrefixParams
 }
 
 func (failingQuerier) FindCityByAddress(context.Context, repository.CitySearchParams) (*repository.CityResult, error) {
+	return nil, errQueryFailed
+}
+
+func (failingQuerier) MachiazaRow(context.Context, string, string) (*repository.MachiazaRow, error) {
+	return nil, errQueryFailed
+}
+
+func (failingQuerier) ChomeName(context.Context, string, string) (*string, error) {
 	return nil, errQueryFailed
 }
 
@@ -67,7 +83,7 @@ func TestTryWardExpansion_PropagatesQueryError(t *testing.T) {
 	}
 
 	query := model.MatchQuery{Address: "中区本町", Category: model.CategoryBasic, Pref: model.All, Limit: 1}
-	_, err := n.tryWardExpansion(t.Context(), query, "中区本町", model.NormalizeCategoryUndetermined, nil)
+	_, err := n.tryWardExpansion(t.Context(), query, "中区本町", addressForm{Type: model.NormalizeCategoryUndetermined}, nil)
 	if !errors.Is(err, errQueryFailed) {
 		t.Fatalf("tryWardExpansion() error = %v, want %v", err, errQueryFailed)
 	}
@@ -112,10 +128,11 @@ func TestMatchNormalizedSkipLevenshtein(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			query := model.MatchQuery{Address: tt.addr, Category: model.CategoryAll, Pref: model.All, Limit: 1}
 			normalizedAddr, addressType := normalize.NormalizeBasicNormalized(normalize.BasicNormalize(tt.addr))
+			form := addressForm{Type: addressType}
 
 			check := func(skipLevenshtein bool, want model.MatchLevel) {
 				t.Helper()
-				results, err := n.matchNormalized(t.Context(), query, normalizedAddr, addressType, skipLevenshtein)
+				results, err := n.matchNormalized(t.Context(), query, normalizedAddr, form, skipLevenshtein)
 				if err != nil {
 					t.Fatalf("matchNormalized(skipLevenshtein=%v) error: %v", skipLevenshtein, err)
 				}

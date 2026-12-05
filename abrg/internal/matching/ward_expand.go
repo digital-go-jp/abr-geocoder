@@ -24,13 +24,9 @@ func (n *Impl) tryWardExpansion(
 	ctx context.Context,
 	query model.MatchQuery,
 	normalizedAddr string,
-	addressType model.NormalizeCategory,
+	form addressForm,
 	baseResults []model.MatchedResult,
 ) ([]model.MatchedResult, error) {
-	// A caller-pinned prefecture would filter out every candidate city anyway.
-	if query.Pref != model.All && query.Pref != "" {
-		return nil, nil
-	}
 	// An exact match down to the machiaza leaves nothing for another city to
 	// improve on, and every candidate costs a further pass over the matching path.
 	base, hasBase := strongestResult(baseResults)
@@ -43,22 +39,31 @@ func (n *Impl) tryWardExpansion(
 	// The dictionary is keyed by the normalized ward name, so that ケ, ヶ and ガ
 	// spellings of 保土ケ谷区 all reach it.
 	wardKey, _ := transform.TextForDB(ward)
-	candidates := n.wardCandidates[wardKey]
+	// A prefecture given in the query leaves only its own cities.
+	var candidates []cache.WardCandidate
+	for _, c := range n.wardCandidates[wardKey] {
+		if model.InPref(c.PrefCode, query.Pref) {
+			candidates = append(candidates, c)
+		}
+	}
 	if len(candidates) == 0 {
 		return nil, nil
 	}
 
-	remainder := normalizedAddr[len(ward):]
+	addrs := make([]string, len(candidates))
+	for i, c := range candidates {
+		addrs[i] = c.CityWard + normalizedAddr[len(ward):]
+	}
 
 	// Only a candidate whose machiaza is absent reaches the Levenshtein search,
 	// which costs several times an exact lookup. Run every candidate without it
 	// first; when one resolves a machiaza, the others cannot do better.
-	results, err := n.runWardCandidates(ctx, query, candidates, remainder, addressType, true)
+	results, err := n.matchEach(ctx, query, addrs, form, true)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.ContainsFunc(results, reachedMachiaza) {
-		results, err = n.runWardCandidates(ctx, query, candidates, remainder, addressType, false)
+		results, err = n.matchEach(ctx, query, addrs, form, false)
 		if err != nil {
 			return nil, err
 		}
@@ -71,31 +76,87 @@ func (n *Impl) tryWardExpansion(
 
 	// Weaker candidates are other cities that happen to share the ward name,
 	// not alternative readings of the input, so they are dropped.
+	return sortAndLimitResults(dropWeaker(results, best), query.Limit), nil
+}
+
+// tryWardInsertion retries an address that names a designated city but not
+// its ward with each of the city's wards put after the city name, so that
+// "熊本市上熊本1丁目" is matched as "熊本市西区上熊本1丁目".
+// Only a ward whose machiaza matches exactly counts.
+//
+// It returns nil unless baseResults stop at such a city and exactly one ward
+// resolves a machiaza.
+func (n *Impl) tryWardInsertion(
+	ctx context.Context,
+	query model.MatchQuery,
+	normalizedAddr string,
+	form addressForm,
+	baseResults []model.MatchedResult,
+) ([]model.MatchedResult, error) {
+	base, ok := strongestResult(baseResults)
+	if !ok || base.MatchLevel != model.MatchLevelCity || base.StructuredAddress.Ward != nil {
+		return nil, nil
+	}
+	sa := base.StructuredAddress
+	city := derefString(sa.City)
+	cityWards := n.cityWards[derefString(sa.Pref)+city]
+	head, rest, found := strings.Cut(normalizedAddr, city)
+	if len(cityWards) == 0 || !found || rest == "" {
+		return nil, nil
+	}
+
+	addrs := make([]string, len(cityWards))
+	for i, cityWard := range cityWards {
+		addrs[i] = head + cityWard + rest
+	}
+	results, err := n.matchEach(ctx, query, addrs, form, true)
+	if err != nil {
+		return nil, err
+	}
 	results = slices.DeleteFunc(results, func(r model.MatchedResult) bool {
-		return compareResultStrength(r, best) > 0
+		return !reachedMachiaza(r)
 	})
+
+	best, ok := strongestResult(results)
+	if !ok {
+		return nil, nil
+	}
+	results = dropWeaker(results, best)
+	// A town found in more than one ward (新栄3丁目 in 千種区, 中区 and 東区)
+	// leaves the ward undecided, so the address stays at the city.
+	if slices.ContainsFunc(results, func(r model.MatchedResult) bool {
+		return derefString(r.IDs.LgCode) != derefString(best.IDs.LgCode)
+	}) {
+		return nil, nil
+	}
 	return sortAndLimitResults(results, query.Limit), nil
 }
 
-// runWardCandidates matches the address once per candidate city and returns
-// every result. skipLevenshtein leaves out the Levenshtein search.
-func (n *Impl) runWardCandidates(
+// matchEach matches each of addrs and returns every result.
+// skipLevenshtein leaves out the Levenshtein search.
+func (n *Impl) matchEach(
 	ctx context.Context,
 	query model.MatchQuery,
-	candidates []cache.WardCandidate,
-	remainder string,
-	addressType model.NormalizeCategory,
+	addrs []string,
+	form addressForm,
 	skipLevenshtein bool,
 ) ([]model.MatchedResult, error) {
 	var results []model.MatchedResult
-	for _, c := range candidates {
-		r, err := n.matchNormalized(ctx, query, c.CityWard+remainder, addressType, skipLevenshtein)
+	for _, addr := range addrs {
+		r, err := n.matchNormalized(ctx, query, addr, form, skipLevenshtein)
 		if err != nil {
 			return nil, err
 		}
 		results = append(results, r...)
 	}
 	return results, nil
+}
+
+// dropWeaker removes the results weaker than best.
+func dropWeaker(results []model.MatchedResult, best model.MatchedResult) []model.MatchedResult {
+	return slices.DeleteFunc(results, func(r model.MatchedResult) bool {
+		return compareResultStrength(r, best) > 0
+	})
 }
 
 // reachedMachiaza reports whether a result resolved a machiaza or deeper.

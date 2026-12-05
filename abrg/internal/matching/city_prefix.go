@@ -1,6 +1,8 @@
 package matching
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,6 +14,8 @@ type cityPrefixEntry struct {
 }
 
 // cityPrefixMap maps the first 2 runes of city names to entries for O(1) average lookup.
+// The entries of a key run from the longest name to the shortest,
+// so the first name an address starts with is the longest one (東村山市 before 東村).
 type cityPrefixMap map[string][]cityPrefixEntry
 
 func buildCityPrefixMap(cityPrefCodes map[string]string) cityPrefixMap {
@@ -25,6 +29,11 @@ func buildCityPrefixMap(cityPrefCodes map[string]string) cityPrefixMap {
 			continue
 		}
 		m[key] = append(m[key], cityPrefixEntry{city: city, code: code})
+	}
+	for _, entries := range m {
+		slices.SortFunc(entries, func(a, b cityPrefixEntry) int {
+			return cmp.Or(cmp.Compare(len(b.city), len(a.city)), strings.Compare(a.city, b.city))
+		})
 	}
 	return m
 }

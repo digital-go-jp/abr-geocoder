@@ -7,64 +7,96 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
+// residentialCandidate is a reading of the search address to try against the residences.
+type residentialCandidate struct {
+	searchAddr parsedAddress
+	// needsNumber accepts the reading only when the residence number is found too.
+	needsNumber bool
+}
+
 // tryTwoStageResidential attempts residential normalization using TwoStageSearch.
 // Returns results with unmatched_address set, or nil if not found.
 func (n *Impl) tryTwoStageResidential(ctx context.Context, nctx *normalizeContext) ([]model.MatchedResult, error) {
-	if len(nctx.State.BasicResults) == 0 || n.twoStageSearch == nil {
+	if len(nctx.State.BasicResults) == 0 {
 		return nil, nil
 	}
 
 	basic := &nctx.State.BasicResults[0]
-	if basic.IDs.MachiazaID == nil {
-		return nil, nil
-	}
+	plain := nctx.Input.SearchAddr
 
-	// Prepare search address: use HasChome to determine if chome adjustment is needed
-	searchAddr := nctx.Input.SearchAddr
+	// A town with chome rows may write the chome as the first number ("舞浜2-11").
+	var converted parsedAddress
 	chomeConverted := false
-	if basic.Machiaza.HasChome {
-		converted := convertColonToChome(nctx.Input.SearchAddr)
-		if converted.HasChome != nctx.Input.SearchAddr.HasChome {
-			searchAddr = converted
-			chomeConverted = true
-		}
+	if namesNoChome(basic) {
+		converted, chomeConverted = convertedToChome(plain)
 	}
+	hasResidences := basic.Machiaza.RsdtdspCount > 0
 
-	// Skip residential search if this machiaza has no rsdtdsp data (optimization)
-	// IMPORTANT: If has_chome is true and we converted to chome notation (e.g., "舞浜2@:11"),
-	// we should NOT skip because rsdtdsp data may exist under the chome-specific machiaza_id
-	// (e.g., 舞浜 base=0018000 has rsdtdsp_count=0, but 舞浜2丁目=0018002 has rsdtdsp data)
-	if basic.Machiaza.RsdtdspCount == 0 && !chomeConverted {
+	var candidates []residentialCandidate
+	switch {
+	case !chomeConverted && !hasResidences:
 		return nil, nil
+	case !chomeConverted:
+		candidates = []residentialCandidate{{searchAddr: plain}}
+	case hasResidences && firstNumberBeforeBan(&nctx.Input):
+		// The matched row holds residences of its own
+		// and the address writes 番 after the first number,
+		// so the first number is a block.
+		// "湊新田2番9号" is block 2 of 湊新田, not block 9 of 湊新田二丁目.
+		candidates = []residentialCandidate{{searchAddr: plain}, {searchAddr: converted}}
+	case hasResidences:
+		// Written with hyphens, the first number is read as the chome first.
+		// When no chome row holds the residence, it is a block of the matched row.
+		// "井深町1-1" is block 1 of 井深町, whose chome rows hold no residence.
+		// That reading stands only when the residence number is found too.
+		// A block alone would take "湊新田1" away from 湊新田一丁目.
+		candidates = []residentialCandidate{{searchAddr: converted}, {searchAddr: plain, needsNumber: true}}
+	default:
+		// The matched row holds no residence while its chome rows may.
+		// 舞浜 (lg_code=122271 machiaza_id=0018000) holds none,
+		// and 舞浜２丁目 (lg_code=122271 machiaza_id=0018002) holds some.
+		candidates = []residentialCandidate{{searchAddr: converted}}
 	}
 
-	results, err := n.twoStageSearch.normalizeWithBasic(
-		ctx, model.CategoryResidential, nctx.State.BasicResults, searchAddr,
-	)
-	if err != nil {
-		return nil, err
-	}
-	if results != nil {
-		for i := range results {
-			setTwoStageUnmatchedAddress(&results[i], nctx.Input.NormalizedAddr, searchAddr)
+	for _, c := range candidates {
+		results, err := n.twoStageSearch.normalizeWithBasic(
+			ctx, model.CategoryResidential, nctx.State.BasicResults, c.searchAddr,
+		)
+		if err != nil {
+			return nil, err
 		}
-		return results, nil
+		if len(results) == 0 || c.needsNumber && results[0].MatchLevel != model.MatchLevelResidentialDetail {
+			continue
+		}
+		return withTwoStageUnmatched(results, nctx.Input.NormalizedAddr, c.searchAddr), nil
 	}
-
 	return nil, nil
+}
+
+// namesNoChome reports whether basic matched a town that has chome rows without naming a chome.
+// The first number of such an address may be the chome.
+// No chome follows a koaza (字四ッ屋80-9), so a koaza match does not count.
+func namesNoChome(basic *model.MatchedResult) bool {
+	sa := &basic.StructuredAddress
+	return basic.Machiaza.HasChome && sa.Chome == nil && sa.Koaza == nil
+}
+
+// firstNumberBeforeBan reports whether the first number of the search address is written before 番 or 番地.
+// Such a number is a block or a lot, as in "2番9号" and "1番地5".
+func firstNumberBeforeBan(input *normalizeInput) bool {
+	numbers := input.SearchAddr.Numbers
+	before := input.Form.NumberBeforeBan
+	return before != "" && len(numbers) > 0 && numbers[0] == before
 }
 
 // tryTwoStageParcel attempts parcel normalization using TwoStageSearch.
 // Returns results with unmatched_address set, or nil if not found.
 func (n *Impl) tryTwoStageParcel(ctx context.Context, nctx *normalizeContext) ([]model.MatchedResult, error) {
-	if len(nctx.State.BasicResults) == 0 || n.twoStageSearch == nil {
+	if len(nctx.State.BasicResults) == 0 {
 		return nil, nil
 	}
 
 	basic := &nctx.State.BasicResults[0]
-	if basic.IDs.MachiazaID == nil {
-		return nil, nil
-	}
 
 	searchAddr := nctx.Input.SearchAddr.String()
 	if basic.StructuredAddress.KyotoSt != nil {
@@ -72,56 +104,39 @@ func (n *Impl) tryTwoStageParcel(ctx context.Context, nctx *normalizeContext) ([
 		searchAddr = buildSearchAddrWithoutKyotoSt(&basic.StructuredAddress, afterColon)
 	}
 
-	// Skip parcel search if this machiaza has no parcel data and machiaza_id ends with "000"
-	// (no base record to fallback to)
-	parcelCount := basic.Machiaza.ParcelCount
-	machiazaID := *basic.IDs.MachiazaID
-	if parcelCount == 0 && model.IsBaseMachiazaID(machiazaID) {
-		// For has_chome=true, parcel data may exist under the chome-specific machiaza_id
-		// so we continue to search with chome adjustment
-		if !basic.Machiaza.HasChome {
-			return nil, nil
-		}
-	}
-
-	// finalize sets unmatched address and applies parcel-specific post-processing.
-	finalize := func(results []model.MatchedResult, usedSearchAddr parsedAddress) []model.MatchedResult {
-		for i := range results {
-			setTwoStageUnmatchedAddress(&results[i], nctx.Input.NormalizedAddr, usedSearchAddr)
-		}
-		mergeKyotoStToResults(results, nctx.State.BasicResults)
-		return results
-	}
-
-	// For has_chome addresses without existing chome notation:
-	// First try with chome adjustment (handles "南2条西1-5-2F" -> chome=1, parcel=5)
-	// Then fall back to no adjustment (handles "舞浜2-11" -> parcel=2-11)
+	// A town with chome rows may write the chome as the first number:
+	// "南2条西1-5-2F" is lot 5 of 南２条西１丁目.
+	// That reading comes first, and the lot of the matched row second ("舞浜2-11" is lot 2-11).
+	// A number written before 番地 is a lot, so the order turns around.
+	// A match that names its chome (菅原通１丁 in 菅原通1丁10番地3) keeps its numbers as they are.
 	parsedSearchAddr := parseSearchAddr(searchAddr)
-	if basic.Machiaza.HasChome && !parsedSearchAddr.HasChome {
-		adjusted := convertColonToChome(parsedSearchAddr)
-		adjustedSearchAddr := adjusted.String()
-		if adjustedSearchAddr != searchAddr {
-			results, err := n.twoStageSearch.normalizeWithBasic(
-				ctx, model.CategoryParcel, nctx.State.BasicResults, adjusted,
-			)
-			if err != nil {
-				return nil, err
-			}
-			if results != nil {
-				return finalize(results, adjusted), nil
-			}
+	candidates := []parsedAddress{parsedSearchAddr}
+	if adjusted, ok := convertedToChome(parsedSearchAddr); ok && namesNoChome(basic) {
+		candidates = []parsedAddress{adjusted, parsedSearchAddr}
+		if firstNumberBeforeBan(&nctx.Input) {
+			candidates = []parsedAddress{parsedSearchAddr, adjusted}
 		}
 	}
 
-	results, err := n.twoStageSearch.normalizeWithBasic(
-		ctx, model.CategoryParcel, nctx.State.BasicResults, parsedSearchAddr,
-	)
-	if err != nil {
-		return nil, err
+	for _, candidate := range candidates {
+		results, err := n.twoStageSearch.normalizeWithBasic(
+			ctx, model.CategoryParcel, nctx.State.BasicResults, candidate,
+		)
+		if err != nil {
+			return nil, err
+		}
+		if results != nil {
+			return withTwoStageUnmatched(results, nctx.Input.NormalizedAddr, candidate), nil
+		}
 	}
-	if results != nil {
-		return finalize(results, parsedSearchAddr), nil
-	}
-
 	return nil, nil
+}
+
+// withTwoStageUnmatched sets the unmatched address of each two-stage result
+// from the search address it was found with, and returns the results.
+func withTwoStageUnmatched(results []model.MatchedResult, normalizedAddr string, used parsedAddress) []model.MatchedResult {
+	for i := range results {
+		setTwoStageUnmatchedAddress(&results[i], normalizedAddr, used)
+	}
+	return results
 }

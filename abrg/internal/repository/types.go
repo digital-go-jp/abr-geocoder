@@ -24,11 +24,14 @@ type BasicResult struct {
 	Chome             *string
 	Koaza             *string
 	MachiazaDist      *string
-	HasChome          bool
-	ParcelCount       int
-	RsdtdspCount      int
-	Lon               *float64
-	Lat               *float64
+	// ABRNames holds the name columns as the cache stores them.
+	// The fields above narrow full-width ASCII, which the matcher compares with the input.
+	ABRNames     model.MachiazaNames
+	HasChome     bool
+	ParcelCount  int
+	RsdtdspCount int
+	Lon          *float64
+	Lat          *float64
 }
 
 // LevenshteinParams holds parameters for fuzzy Levenshtein search.
@@ -59,6 +62,7 @@ type CitySearchParams struct {
 type CityRecordParams struct {
 	CityPart string // City part for starts_with matching
 	PrefCode string // Optional prefecture code filter
+	Address  string // Address as written, which prefers the city spelled the same way
 }
 
 // CityFuzzyParams holds parameters for fuzzy city record lookup.
@@ -77,6 +81,10 @@ type CityResult struct {
 	Ward   *string
 	Lon    *float64 // populated by FindCityByAddress only
 	Lat    *float64 // populated by FindCityByAddress only
+	// SoleOneCharApart is populated by FindCityRecordFuzzy only.
+	// It is true when the name differs from the written one in a single character
+	// and no other city of the prefecture does.
+	SoleOneCharApart bool
 }
 
 // PrefectureResult holds a row from cache_pref query.
