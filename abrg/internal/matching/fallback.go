@@ -14,8 +14,8 @@ import (
 
 // debugMatchPath records which non-exact resolution path produced the result,
 // so unexpected resolutions can be traced in production with LOG_LEVEL=DEBUG.
-// Each request fires at most a handful of these, never per-character work;
-// the early level check keeps the disabled cost to the variadic call itself.
+// Each request fires at most a handful of these, never per-character work.
+// The early level check keeps the disabled cost to the variadic call itself.
 func debugMatchPath(ctx context.Context, path, address string, attrs ...any) {
 	if !slog.Default().Enabled(ctx, slog.LevelDebug) {
 		return
@@ -252,9 +252,10 @@ func (n *Impl) tryNumericKoazaSearch(ctx context.Context, nctx *normalizeContext
 	}
 	koaza := &results[0]
 
-	// Consume the first number into the base; the building name is deliberately
-	// excluded from the search string because setTwoStageUnmatchedAddress recovers
-	// it from the normalized address (including it here would duplicate the entry).
+	// Consume the first number into the base.
+	// The building name is deliberately excluded from the search string
+	// because setTwoStageUnmatchedAddress recovers it from the normalized address
+	// (including it here would duplicate the entry).
 	base := sa.Base + sa.Numbers[0]
 	rest := sa.Numbers[1:]
 

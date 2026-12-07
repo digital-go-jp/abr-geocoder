@@ -29,9 +29,10 @@ func (c *Config) PosEnabled() bool {
 	return c.EnabledPos == "true"
 }
 
-// HasResidential reports whether the cache was built with residential
-// (rsdtdsp) data. enabled_category is the source of truth for data
-// availability; table presence is verified once at cache open.
+// HasResidential reports whether the cache was built
+// with residential (rsdtdsp) data.
+// enabled_category is the source of truth for data availability.
+// Table presence is verified once at cache open.
 func (c *Config) HasResidential() bool {
 	return c.EnabledCategory == model.All || c.EnabledCategory == string(model.CategoryResidential)
 }

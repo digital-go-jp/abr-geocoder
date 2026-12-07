@@ -163,7 +163,8 @@ func convertKanjiSegment(seg string) string {
 	value, consumed := evalKanjiNumber(runes, 0)
 
 	if consumed > 0 {
-		// Position-structure pattern found; convert and process remainder
+		// Position-structure pattern found.
+		// Convert and process remainder.
 		result := value
 		if consumed < len(runes) {
 			// Recursively process remaining characters
@@ -180,7 +181,8 @@ func convertKanjiSegment(seg string) string {
 		return strconv.Itoa(result)
 	}
 
-	// No pattern at start; treat entire segment as individual digits/multipliers
+	// No pattern at start.
+	// Treat entire segment as individual digits/multipliers.
 	return kanjiRunesFallback(runes)
 }
 

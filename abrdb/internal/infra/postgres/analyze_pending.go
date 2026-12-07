@@ -39,10 +39,11 @@ func (c *Catalog) PendingAnalyzeTables(ctx context.Context) ([]string, error) {
 	return tables, nil
 }
 
-// AddPendingAnalyzeTable records that tableName was written and still needs
-// ANALYZE, merging with the persisted set. The read-modify-write is not
-// transactional; writers run under the import advisory lock, so there is a
-// single writer at a time.
+// AddPendingAnalyzeTable records that tableName was written
+// and still needs ANALYZE, merging with the persisted set.
+// The read-modify-write is not transactional.
+// Writers run under the import advisory lock,
+// so there is a single writer at a time.
 func (c *Catalog) AddPendingAnalyzeTable(ctx context.Context, tableName string) error {
 	tables, err := c.PendingAnalyzeTables(ctx)
 	if err != nil {

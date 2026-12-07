@@ -115,8 +115,8 @@ func TestMatchNormalizedSkipLevenshtein(t *testing.T) {
 			wantWithLevenshtein: model.MatchLevelMachiazaDetail,
 		},
 		{
-			// 大倉 is not a machiaza on its own; 大倉字南 is, and only the
-			// Levenshtein search reaches it.
+			// 大倉 is not a machiaza on its own.
+			// 大倉字南 is, and only the Levenshtein search reaches it.
 			name:                "koaza completion",
 			addr:                "仙台市青葉区大倉",
 			wantSkipLevenshtein: model.MatchLevelCity,

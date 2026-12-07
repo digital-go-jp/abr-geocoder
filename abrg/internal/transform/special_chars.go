@@ -9,11 +9,11 @@ import (
 // Character normalization that complements NFKC normalization. Handles
 // characters and patterns that NFKC does not process.
 
-// specialCharsData holds the replacement pairs. Each data line is
-// "from<TAB>to" with an optional "<TAB># comment"; '#' lines and blank lines
-// are ignored. The line order defines the strings.Replacer registration
-// order, which decides which pattern wins when several match at the same
-// position.
+// specialCharsData holds the replacement pairs.
+// Each data line is "from<TAB>to" with an optional "<TAB># comment".
+// '#' lines and blank lines are ignored.
+// The line order defines the strings.Replacer registration order,
+// which decides which pattern wins when several match at the same position.
 //
 //go:embed special_chars.tsv
 var specialCharsData string

@@ -4,9 +4,10 @@ package model
 type MatchQuery struct {
 	Address  string   `json:"address"`
 	Category Category `json:"category"`
-	// Pref restricts results to one prefecture code. "all" disables the
-	// filter; an empty string is not equivalent and leaves prefecture
-	// detection off in the matching engine.
+	// Pref restricts results to one prefecture code.
+	// "all" disables the filter.
+	// An empty string is not equivalent
+	// and leaves prefecture detection off in the matching engine.
 	Pref  string `json:"pref"`
 	Limit int    `json:"limit"`
 }
@@ -18,7 +19,8 @@ type MatchedResult struct {
 	// Semantics:
 	//   - nil: fully matched (no unmatched parts) → JSON: null
 	//   - []string{"..."}: has unmatched parts → JSON: ["..."]
-	// Producers must collapse empty slices to nil; clients never see [].
+	// Producers must collapse empty slices to nil.
+	// Clients never see [].
 	UnmatchedAddress  []string          `json:"unmatched_address"`
 	MatchLevel        MatchLevel        `json:"match_level"`
 	Score             float64           `json:"score"`

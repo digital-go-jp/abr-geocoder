@@ -33,10 +33,10 @@ func TestBuildPostgresAttachSQL(t *testing.T) {
 			want:     "ATTACH 'sslmode=prefer' AS pg (TYPE postgres, READ_ONLY, SECRET pg_secret)",
 		},
 		{
-			// An empty DB_SSLMODE must be omitted entirely so libpq falls
-			// back to its default; emitting the bare 'sslmode=' is invalid
-			// and fails to connect. abrg cache build and abrdb share this
-			// behavior.
+			// An empty DB_SSLMODE must be omitted entirely
+			// so libpq falls back to its default.
+			// Emitting the bare 'sslmode=' is invalid and fails to connect.
+			// abrg cache build and abrdb share this behavior.
 			name:     "read only with empty sslmode omitted",
 			sslMode:  "",
 			secret:   "pg_secret",

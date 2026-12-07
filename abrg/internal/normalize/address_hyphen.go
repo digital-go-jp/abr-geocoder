@@ -302,8 +302,8 @@ var roomFloorRules = []ReplaceRule{
 	{floorNumber, "${1} -${2}"},
 }
 
-// illegalBanchiRules handle incorrect 番地 formats; only the first matching
-// rule applies, and it stops further processing.
+// illegalBanchiRules handle incorrect 番地 formats.
+// Only the first matching rule applies, and it stops further processing.
 var illegalBanchiRules = []ReplaceRule{
 	{banchiGoTou, "${1} ${2}号棟"}, // N番地M号棟 → N M号棟
 	{banchiTou, "${1} ${2}棟"},    // N番地M棟 → N M棟 (e.g., 1番地1棟301号 → 1 1棟301号)
@@ -465,8 +465,9 @@ func processBanGai(s string) string {
 	return s
 }
 
-// processBan converts 番 forms. plainBan enables the rules for N番M without a
-// 号 or 棟 suffix; see AddressNumbersToHyphen for how it is decided.
+// processBan converts 番 forms.
+// plainBan enables the rules for N番M without a 号 or 棟 suffix.
+// See AddressNumbersToHyphen for how it is decided.
 func processBan(s string, plainBan bool) string {
 	// N番街, N番先 patterns - must come first (番屋敷, 番戸, 番館 are kept as-is by banBuilding exclusion)
 	if strings.Contains(s, "番街") {

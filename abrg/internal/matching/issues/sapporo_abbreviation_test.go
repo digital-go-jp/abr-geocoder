@@ -6,14 +6,17 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
-// TestSapporoAbbreviation covers the Sapporo grid written without 条, where
-// 北3西20 stands for 北3条西20丁目. Whichever boundary the writer used — the
-// hyphen the abbreviation puts in place of 丁目, a 丁目 they kept, or kanji
-// numerals throughout — the address must reach the residential level, the
-// same as the spelled-out form.
+// TestSapporoAbbreviation covers the Sapporo grid written without 条,
+// where 北3西20 stands for 北3条西20丁目.
+// Whichever boundary the writer used —
+// the hyphen the abbreviation puts in place of 丁目, a 丁目 they kept,
+// or kanji numerals throughout —
+// the address must reach the residential level,
+// the same as the spelled-out form.
 //
-// The 条-bearing forms are covered by TestIssue157, TestIssue188 and
-// TestIssue262; those never reach the expansion.
+// The 条-bearing forms are covered by TestIssue157, TestIssue188
+// and TestIssue262.
+// Those never reach the expansion.
 func TestSapporoAbbreviation(t *testing.T) {
 	// lg_code 011011 / machiaza_id 0020020 = 北海道札幌市中央区北3条西20丁目.
 	structured := map[string]any{

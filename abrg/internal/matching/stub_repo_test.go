@@ -1,10 +1,12 @@
 package matching
 
-// Stub-repository tests for the matching orchestration layer. The repository is
-// faked with rows copied from the production cache and the expected feature JSON
-// is real pipeline output, so these branches run in CI without a DuckDB cache.
+// Stub-repository tests for the matching orchestration layer.
+// The repository is faked with rows copied from the production cache
+// and the expected feature JSON is real pipeline output,
+// so these branches run in CI without a DuckDB cache.
 //
-// How the expectations were generated; regenerate after any matching behavior change:
+// Regenerate the expectations after any matching behavior change.
+// They were generated as follows:
 //   - Cache: a full nationwide cache (enabled_pref=all, enabled_category=all,
 //     enabled_pos=true), db_version 3.0.12.
 //   - Binary: the abrg CLI built from the commit that last updated the expectations.
@@ -34,9 +36,11 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
 
-// stubRepo implements implQuerier and CoordinatesGetter with canned rows keyed
-// by query parameters; unknown keys return empty results. Every call is logged
-// with its parameters in calls, and errByMethod makes the named method fail.
+// stubRepo implements implQuerier and CoordinatesGetter
+// with canned rows keyed by query parameters.
+// Unknown keys return empty results.
+// Every call is logged with its parameters in calls,
+// and errByMethod makes the named method fail.
 type stubRepo struct {
 	basicByAddr  map[string][]repository.BasicResult
 	levenByAddr  map[string][]repository.BasicResult
@@ -530,9 +534,10 @@ func TestMatch_StubRepo(t *testing.T) {
 			// resolves the rsdt detail, capped to the fuzzy town score.
 			name: "all levenshtein fallback resolves detail", address: "東京都千代田区紀●井町1-3", category: model.CategoryAll,
 			wantCalls: []string{
-				// First try: base before the colon; second try repeats the base
-				// inside detectMachiaza for the full colon form, then falls back
-				// to the chome pattern 1@ before Levenshtein resolves the town.
+				// First try: base before the colon.
+				// Second try repeats the base inside detectMachiaza for the full colon form,
+				// then falls back to the chome pattern 1@
+				// before Levenshtein resolves the town.
 				`FindBasicByAddress("1000代田区紀●井町", pref="13", limit=5)`,
 				`FindBasicByAddress("1000代田区紀●井町", pref="13", limit=5)`,
 				`FindBasicByAddress("1000代田区紀●井町1@", pref="13", limit=5)`,
@@ -668,7 +673,8 @@ func TestGeocode_StubRepo(t *testing.T) {
 		wantJSON string
 	}{
 		{
-			// Coordinates come from the residential row; coordinates_level = match_level.
+			// Coordinates come from the residential row.
+			// coordinates_level = match_level.
 			name: "geometry from match result", address: "東京都千代田区紀尾井町1-3", category: model.CategoryResidential,
 			wantJSON: `[{"type":"Feature","geometry":{"type":"Point","coordinates":[139.736389,35.679108]},"properties":{"matched_address":"東京都千代田区紀尾井町1-3","unmatched_address":null,"score":1,"match_level":"rsdtdsp_rsdt","coordinates_level":"rsdtdsp_rsdt","ids":{"lg_code":"131016","machiaza_id":"0056000","rsdt_addr_flg":"1","blk_id":"001","rsdt_id":"003","rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"東京都","county":null,"city":"千代田区","ward":null,"kyoto_st":null,"oaza_cho":"紀尾井町","chome":null,"koaza":null,"machiaza_dist":null,"blk_num":"1","rsdt_num":"3","rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}}]`,
 		},
@@ -680,7 +686,8 @@ func TestGeocode_StubRepo(t *testing.T) {
 			wantJSON: `[{"type":"Feature","geometry":{"type":"Point","coordinates":[136.9673,37.04311]},"properties":{"matched_address":"石川県七尾市大田町111","unmatched_address":null,"score":1,"match_level":"machiaza_detail","coordinates_level":"city","ids":{"lg_code":"172022","machiaza_id":"0022145","rsdt_addr_flg":"0","blk_id":null,"rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"石川県","county":null,"city":"七尾市","ward":null,"kyoto_st":null,"oaza_cho":"大田町","chome":null,"koaza":"111","machiaza_dist":null,"blk_num":null,"rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}}]`,
 		},
 		{
-			// City-level result has no coordinates; getCoordinatesFromParent fills them.
+			// City-level result has no coordinates.
+			// getCoordinatesFromParent fills them.
 			name: "geometry from parent lookup", address: "千葉県鎌ケ谷市", category: model.CategoryBasic,
 			wantJSON: `[{"type":"Feature","geometry":{"type":"Point","coordinates":[140.000732,35.776764]},"properties":{"matched_address":"千葉県鎌ケ谷市","unmatched_address":null,"score":0.3,"match_level":"city","coordinates_level":"city","ids":{"lg_code":"122246","machiaza_id":null,"rsdt_addr_flg":null,"blk_id":null,"rsdt_id":null,"rsdt2_id":null,"prc_id":null},"structured_address":{"pref":"千葉県","county":null,"city":"鎌ケ谷市","ward":null,"kyoto_st":null,"oaza_cho":null,"chome":null,"koaza":null,"machiaza_dist":null,"blk_num":null,"rsdt_num":null,"rsdt_num2":null,"prc_num1":null,"prc_num2":null,"prc_num3":null}}}]`,
 		},
