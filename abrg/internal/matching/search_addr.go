@@ -65,21 +65,21 @@ func buildCityBasedSearchAddr(addr model.StructuredAddress, chomeSearchAddr stri
 
 // convertColonToChome converts a parsedAddress from "location:N-N" to "locationN@:N" for residential searches.
 // e.g., parsed("浦安市舞浜:2-11") -> parsedAddress with Chome="2", Numbers=["11"]
-// Returns the input unchanged if conversion is not applicable.
-func convertColonToChome(parsed parsedAddress) parsedAddress {
+// It returns the input unchanged and false when the first number does not read as a chome.
+func convertColonToChome(parsed parsedAddress) (parsedAddress, bool) {
 	// Skip if already has chome, or no numbers
 	if parsed.HasChome || len(parsed.Numbers) == 0 {
-		return parsed
+		return parsed, false
 	}
 
 	// Skip conversion if first number starts with alphabet or katakana (e.g., "A-20", "エ-46")
 	if startsWithAlphaOrKatakana(parsed.Numbers[0]) {
-		return parsed
+		return parsed, false
 	}
 
 	firstNum := extractFirstNumber(parsed.Numbers[0])
 	if _, ok := model.ParseChomeNumber(firstNum); !ok {
-		return parsed
+		return parsed, false
 	}
 
 	// Convert to chome pattern: move first number to chome position
@@ -90,14 +90,7 @@ func convertColonToChome(parsed parsedAddress) parsedAddress {
 	result.Numbers = parsed.Numbers[1:]
 	result.LeadingHyphen = false // Leading hyphen was before the first number, now consumed
 
-	return result
-}
-
-// convertedToChome returns convertColonToChome(parsed) and whether it read the
-// first number as a chome.
-func convertedToChome(parsed parsedAddress) (parsedAddress, bool) {
-	converted := convertColonToChome(parsed)
-	return converted, converted.HasChome != parsed.HasChome
+	return result, true
 }
 
 // startsWithAlphaOrKatakana checks if the string starts with A-Z or katakana.

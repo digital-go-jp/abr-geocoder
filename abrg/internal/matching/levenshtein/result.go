@@ -139,7 +139,7 @@ func toMatchedResult(brd *repository.BasicResult, searchAddr string, searchRunes
 // sameOaza reports whether a and b are in the same oaza of the same city,
 // told by the oaza part of the machiaza ID.
 func sameOaza(a, b *repository.BasicResult) bool {
-	return a.LgCode == b.LgCode && a.MachiazaID[:min(4, len(a.MachiazaID))] == b.MachiazaID[:min(4, len(b.MachiazaID))]
+	return a.LgCode == b.LgCode && a.MachiazaID[:min(model.MachiazaBaseLength, len(a.MachiazaID))] == b.MachiazaID[:min(model.MachiazaBaseLength, len(b.MachiazaID))]
 }
 
 // shouldSkipChomeResult reports whether a chome result (one with @) answers a

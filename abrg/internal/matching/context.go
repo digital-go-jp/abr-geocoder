@@ -5,10 +5,10 @@ import "github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 // normalizeInput holds immutable input data for normalization.
 // These values are set once at the start and never modified during processing.
 type normalizeInput struct {
-	NormalizedAddr string         // Basic-normalized input (comments removed, NFKC applied); also the user-facing form for unmatched extraction
+	NormalizedAddr string         // Basic-normalized input (comments removed, NFKC applied), also the user-facing form for unmatched extraction
 	SearchAddr     parsedAddress  // Parsed search address (eliminates redundant parseSearchAddr calls)
 	Pref           string         // Prefecture code filter, detected from the address when the query gives none
-	QueryPref      string         // Prefecture code given in the query; results stay within it
+	QueryPref      string         // Prefecture code given in the query, which results stay within
 	Limit          int            // Max results
 	Category       model.Category // Requested category filter (all/basic/rsdtdsp/parcel)
 	Form           addressForm    // What the way the address is written tells about its numbers
