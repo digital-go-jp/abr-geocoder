@@ -11,10 +11,11 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrdb/internal/infra/db"
 )
 
-// newIntegrationExecutor connects to the PostgreSQL configured via the DB_*
-// environment variables. An unreachable database skips the test so runs
-// without a database stay green; ABRDB_TEST_REQUIRE_DB=1 turns the skip into
-// a failure for environments that guarantee a database.
+// newIntegrationExecutor connects to the PostgreSQL configured
+// via the DB_* environment variables.
+// An unreachable database skips the test so runs without a database stay green.
+// ABRDB_TEST_REQUIRE_DB=1 turns the skip into a failure
+// for environments that guarantee a database.
 func newIntegrationExecutor(t *testing.T) *db.QueryExecutor {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

@@ -73,9 +73,11 @@ func TestProcessResults(t *testing.T) {
 
 func TestExtractUnmatchedAddress(t *testing.T) {
 	t.Run("search number that is a place name is fully matched (nil)", func(t *testing.T) {
-		// koaza "三五十" normalizes to "3510"; the search number is the koaza itself.
-		// Without the place-name check the trailing "3510" in searchAddr would leak
-		// out as an unmatched part, so this pins the place-name branch specifically.
+		// koaza "三五十" normalizes to "3510".
+		// The search number is the koaza itself.
+		// Without the place-name check the trailing "3510" in searchAddr
+		// would leak out as an unmatched part,
+		// so this pins the place-name branch specifically.
 		addr := &model.StructuredAddress{Koaza: new("三五十")}
 		got := extractUnmatchedAddress("3510", addr, "A市3510", "A市三五十", "A市三五十")
 		if got != nil {

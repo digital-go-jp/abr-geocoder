@@ -93,7 +93,8 @@ type scanFilesResult struct {
 
 // scan is the unified scanning function used by both ScanAndCompare and ScanAndUpdate
 func (s *service) scan(ctx context.Context, prefixes []string, updateDB, force bool) (*scanFilesResult, error) {
-	// Read the download directory once; the set is shared across prefixes
+	// Read the download directory once.
+	// The set is shared across prefixes.
 	localFileSet, err := buildLocalFileSet(s.DownloadDir)
 	if err != nil {
 		return nil, fmt.Errorf("build local file set: %w", err)
@@ -146,7 +147,8 @@ func (s *service) scanFiles(ctx context.Context, files []api.FileInfo, category 
 
 		record := newFileRecord(info, file, action.needsDownload, action.needsImport)
 
-		// Dry-run only collects the candidate records; update mode persists them.
+		// Dry-run only collects the candidate records.
+		// Update mode persists them.
 		if !updateDB {
 			result.updatedFiles = append(result.updatedFiles, record)
 			continue

@@ -16,8 +16,8 @@ var (
 func removeComments(s string) (string, bool) {
 	result := s
 
-	// Both comment forms start with a slash; without one there is nothing to
-	// remove and nothing to trim after it.
+	// Both comment forms start with a slash.
+	// Without one there is nothing to remove and nothing to trim after it.
 	if !strings.Contains(s, "/") {
 		return s, false
 	}

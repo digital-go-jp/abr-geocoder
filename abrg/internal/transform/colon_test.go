@@ -219,8 +219,9 @@ func TestAddColon(t *testing.T) {
 			changed:  true,
 		},
 		{
-			// A katakana can end a town name (長ガ) or be the prefix of a parcel
-			// number (セ16); either way the boundary belongs after it.
+			// A katakana can end a town name (長ガ)
+			// or be the prefix of a parcel number (セ16).
+			// Either way the boundary belongs after it.
 			name:     "katakana before the number",
 			input:    "多気郡大台町長ガ1317",
 			expected: "多気郡大台町長ガ:1317",

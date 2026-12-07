@@ -28,7 +28,8 @@ func NewRepository(db *sql.DB) *DB {
 	})}
 }
 
-// queryRows scans every row of query with scanFn; limit only sizes the slice.
+// queryRows scans every row of query with scanFn.
+// limit only sizes the slice.
 func queryRows[T any](ctx context.Context, db *stmtCache, query string, args []any, limit int, scanFn func(*sql.Rows) (T, error)) ([]T, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {

@@ -76,8 +76,9 @@ func TestNewGinServer_WithoutCache(t *testing.T) {
 			t.Errorf("EnabledPos=%v: GET /health status = %d, want %d", enabledPos, w.Code, http.StatusOK)
 		}
 
-		// The component interface fields must stay untyped nil so that nil
-		// checks keep working; a typed-nil *repository.DB would slip through.
+		// The component interface fields must stay untyped nil
+		// so that nil checks keep working.
+		// A typed-nil *repository.DB would slip through.
 		if server.repo != nil {
 			t.Errorf("EnabledPos=%v: repo = %#v, want untyped nil", enabledPos, server.repo)
 		}

@@ -16,20 +16,23 @@ import (
 // API that uses no credentials.
 const DefaultCORSAllowOrigin = "*"
 
-// HTTP server timeouts. Read covers the headers and the body of a request,
-// which are small, so it is the shortest; write leaves room for a large
-// response, and idle keeps a connection open between requests.
+// HTTP server timeouts.
+// Read covers the headers and the body of a request, which are small,
+// so it is the shortest.
+// Write leaves room for a large response,
+// and idle keeps a connection open between requests.
 const (
 	readTimeout  = 10 * time.Second
 	writeTimeout = 30 * time.Second
 	idleTimeout  = 60 * time.Second
 )
 
-// splitOrigins turns the configured value into the origins the CORS middleware
-// matches against. Commas separate them, so more than one frontend can be
-// allowed; surrounding spaces and empty entries are ignored. A value that
-// leaves nothing behind falls back to the default rather than disabling every
-// origin, which the middleware rejects outright.
+// splitOrigins turns the configured value into the origins
+// the CORS middleware matches against.
+// Commas separate them, so more than one frontend can be allowed.
+// Surrounding spaces and empty entries are ignored.
+// A value that leaves nothing behind falls back to the default
+// rather than disabling every origin, which the middleware rejects outright.
 func splitOrigins(value string) []string {
 	var origins []string
 	for origin := range strings.SplitSeq(value, ",") {

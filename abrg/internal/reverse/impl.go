@@ -89,8 +89,9 @@ func (g *ReverseGeocoder) Reverse(ctx context.Context, query model.ReverseQuery)
 	}, nil
 }
 
-// findNearestAddresses searches the table of query.Category. CategoryAll combines
-// the loaded tables; any other category fails if its table is not loaded.
+// findNearestAddresses searches the table of query.Category.
+// CategoryAll combines the loaded tables.
+// Any other category fails if its table is not loaded.
 func (g *ReverseGeocoder) findNearestAddresses(ctx context.Context, query model.ReverseQuery) ([]model.ReverseFeature, error) {
 	params := spatialParams(query)
 
@@ -159,9 +160,10 @@ func findAndBuild[T any](ctx context.Context, findFn func(context.Context, repos
 	return features, nil
 }
 
-// findNearestAll queries every loaded table concurrently and returns the nearest
-// features. Failed queries are logged and skipped; an error is returned only
-// when no features were found and some query failed.
+// findNearestAll queries every loaded table concurrently
+// and returns the nearest features.
+// Failed queries are logged and skipped.
+// An error is returned only when no features were found and some query failed.
 func (g *ReverseGeocoder) findNearestAll(ctx context.Context, params repository.SpatialParams) ([]model.ReverseFeature, error) {
 	sources := g.sources()
 

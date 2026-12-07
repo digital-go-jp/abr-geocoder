@@ -91,9 +91,9 @@ func TestRunImportDryRun_ExitCodes(t *testing.T) {
 			wantExit1: true,
 		},
 		{
-			// A failed ANALYZE leaves files imported but statistics stale;
-			// reporting it as exit 1 makes the daily workflow re-run the
-			// import, which then performs the ANALYZE alone.
+			// A failed ANALYZE leaves files imported but statistics stale.
+			// Reporting it as exit 1 makes the daily workflow re-run the import,
+			// which then performs the ANALYZE alone.
 			name:      "pending analyze alone exits 1",
 			store:     &fakeSummaryStore{pendingAnalyze: []string{"mt_town_unified"}},
 			scan:      &catalog.ScanResult{},

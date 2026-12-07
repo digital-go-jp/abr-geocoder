@@ -73,8 +73,9 @@ Use --force to skip change detection and import immediately.`,
 				return err
 			}
 
-			// The database names the profile; the config itself is embedded in
-			// this binary, so config changes take effect on binary update.
+			// The database names the profile.
+			// The config itself is embedded in this binary,
+			// so config changes take effect on binary update.
 			importCfg, err := schema.LoadProfile(importConfig.Profile)
 			if err != nil {
 				return fmt.Errorf("resolve import config profile: %w: run 'abrdb init' to reinitialize", err)
@@ -182,12 +183,14 @@ func validateImportConfig(c *config.ImportConfig) error {
 	return nil
 }
 
-// warnOrphanPosFiles surfaces pos files whose text counterpart the feed never
-// published. They stay needs_import forever but are invisible in the pending
-// summary (which counts text files), so without this warning the catalog holds
-// pending rows while the run reports "No changes detected". The warning is
-// best-effort and never affects the exit code contract; the count query is
-// bounded so it cannot delay process exit indefinitely.
+// warnOrphanPosFiles surfaces pos files
+// whose text counterpart the feed never published.
+// They stay needs_import forever but are invisible in the pending summary
+// (which counts text files),
+// so without this warning the catalog holds pending rows
+// while the run reports "No changes detected".
+// The warning is best-effort and never affects the exit code contract.
+// The count query is bounded so it cannot delay process exit indefinitely.
 func warnOrphanPosFiles(ctx context.Context, store pendingSummaryStore) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -373,12 +376,14 @@ func runImportPipeline(
 }
 
 // executeImportPipeline runs the full import pipeline: scan → download → import.
-// hasPendingWork indicates whether the database holds pending imports or a
-// pending analyze backlog; it disables the early return when no new S3
-// changes are detected, so the run can finish the leftover work. With only an
-// analyze backlog, ImportCategoryBatch finds no pending files and runs the
-// ANALYZE step alone. force re-imports every in-scope file regardless of
-// change detection. It reports whether the import step ran.
+// hasPendingWork indicates whether the database holds pending imports
+// or a pending analyze backlog.
+// It disables the early return when no new S3 changes are detected,
+// so the run can finish the leftover work.
+// With only an analyze backlog, ImportCategoryBatch finds no pending files
+// and runs the ANALYZE step alone.
+// force re-imports every in-scope file regardless of change detection.
+// It reports whether the import step ran.
 func executeImportPipeline(
 	ctx context.Context,
 	catalogService catalogAPI,
