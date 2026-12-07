@@ -13,7 +13,7 @@ import (
 func TestIssue301(t *testing.T) {
 	runNormalizeTests(t, []normalizeTestCase{
 		{
-			// 大倉 alone is not a machiaza; 大倉字南 is.
+			// 大倉 alone is not a machiaza, but 大倉字南 is.
 			name: "issue301-1 [青葉区大倉] koaza completion",
 			query: model.MatchQuery{
 				Address:  "青葉区大倉",

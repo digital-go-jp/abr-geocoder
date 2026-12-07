@@ -124,9 +124,9 @@ func accessLogFormatter(param gin.LogFormatterParams) string {
 type endpointSpec struct {
 	path    string
 	handler func(*GinServer, *gin.Context)
-	// hasComponent reports whether the backing component is wired; nil means
-	// the endpoint needs no component. Routes without their component are not
-	// registered.
+	// hasComponent reports whether the backing component is wired.
+	// nil means the endpoint needs no component.
+	// Routes without their component are not registered.
 	hasComponent func(*GinServer) bool
 	// needsPos marks endpoints that require position data. Without it the
 	// route answers with PositionDataDisabledHandler and is not listed.
@@ -209,8 +209,8 @@ func NewGinServer(cfg ServerConfig) *GinServer {
 	if cfg.Cache != nil {
 		repo := repository.NewRepository(cfg.Cache.DB())
 		server.repo = repo
-		// Data availability follows the build configuration; the presence of
-		// the category tables themselves is verified at cache open.
+		// Data availability follows the build configuration.
+		// The presence of the category tables themselves is verified at cache open.
 		hasResidential, hasParcel := cfg.CacheConfig.HasResidential(), cfg.CacheConfig.HasParcel()
 		server.matcher = matching.NewMatcher(repo, cfg.Cache.Lookups(), hasResidential, hasParcel)
 		server.reverseGeocoder = reverse.NewReverseGeocoder(repo, hasResidential, hasParcel)

@@ -54,7 +54,7 @@ func TestJaccardAgainst(t *testing.T) {
 			name: "Similar strings",
 			s1:   "abcd",
 			s2:   "abce",
-			want: 0.5, // "ab", "bc" common; "cd" vs "ce" different
+			want: 0.5, // "ab" and "bc" are common, while "cd" and "ce" differ
 		},
 	}
 

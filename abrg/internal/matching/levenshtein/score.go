@@ -25,7 +25,8 @@ func calculateEditDistanceScore(editDist, addressLen int) float64 {
 	}
 	score = math.Round(score*scoreRoundingFactor) / scoreRoundingFactor
 
-	// Rounding can push score to 1.0 even when editDist > 0; cap at maxFuzzyMatchScore.
+	// Rounding can push score to 1.0 even when editDist > 0.
+	// Cap at maxFuzzyMatchScore.
 	if score >= 1.0 {
 		return maxFuzzyMatchScore
 	}

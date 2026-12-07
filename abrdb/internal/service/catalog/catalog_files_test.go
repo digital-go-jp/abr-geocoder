@@ -11,8 +11,9 @@ import (
 )
 
 func TestNewFileRecord(t *testing.T) {
-	// info supplies the identity fields; file (api.FileInfo) supplies the
-	// location/metadata. Filename/SourceURL/LastModified must come from file.
+	// info supplies the identity fields.
+	// file (api.FileInfo) supplies the location/metadata.
+	// Filename/SourceURL/LastModified must come from file.
 	info := &model.File{
 		FileType:     model.FileTypeText,
 		FileCategory: model.CategoryPref,
@@ -134,8 +135,9 @@ func TestDecideFileAction(t *testing.T) {
 		},
 		// --- force (updateDB=true, force=true): re-import everything in scope ---
 		{
-			// Unchanged and already imported would normally be skipped; force
-			// re-downloads and re-imports it so a config/filter change is re-applied.
+			// Unchanged and already imported would normally be skipped.
+			// force re-downloads and re-imports it
+			// so a config/filter change is re-applied.
 			name:     "force: unchanged already-imported re-downloads and re-imports",
 			existing: unchanged, localExist: true, updateDB: true, force: true,
 			want: fileAction{needsDownload: true, needsImport: true, isNewOrModified: false},

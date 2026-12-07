@@ -11,10 +11,11 @@ func SqlEscape(s string) string {
 	return strings.ReplaceAll(s, "'", "''")
 }
 
-// BuildPostgresAttachSQL returns the ATTACH statement that links the "pg"
-// alias to PostgreSQL through the named secret. sslmode rides on the ATTACH
-// connection string because DuckDB's postgres SECRET type does not accept
-// sslmode as a field; an empty sslMode is omitted so libpq uses its default.
+// BuildPostgresAttachSQL returns the ATTACH statement
+// that links the "pg" alias to PostgreSQL through the named secret.
+// sslmode rides on the ATTACH connection string
+// because DuckDB's postgres SECRET type does not accept sslmode as a field.
+// An empty sslMode is omitted so libpq uses its default.
 func BuildPostgresAttachSQL(sslMode, secretName string, readOnly bool) string {
 	conn := ""
 	if sslMode != "" {
@@ -47,7 +48,8 @@ func BuildPostgresSecretSQL(cfg DBConfig, secretName string) string {
 	}
 
 	if cfg.Port != "" {
-		// Invalid port is omitted; DuckDB uses default.
+		// Invalid port is omitted.
+		// DuckDB uses default.
 		if port, err := strconv.Atoi(cfg.Port); err == nil && port >= 1 && port <= 65535 {
 			fmt.Fprintf(&b, ", PORT %d", port)
 		}

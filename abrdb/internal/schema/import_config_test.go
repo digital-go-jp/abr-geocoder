@@ -35,8 +35,8 @@ func TestPgTypeToDuckDB(t *testing.T) {
 	}
 }
 
-// validConfig returns a minimal config that passes Validate; tests mutate it to
-// exercise individual failure branches.
+// validConfig returns a minimal config that passes Validate.
+// Tests mutate it to exercise individual failure branches.
 func validConfig() *ImportConfig {
 	return &ImportConfig{
 		Version: 1,
@@ -57,7 +57,7 @@ func TestImportConfig_Validate(t *testing.T) {
 	tests := []struct {
 		name    string
 		mutate  func(*ImportConfig)
-		wantErr string // substring of expected error; "" means expect nil
+		wantErr string // substring of expected error, or "" to expect nil
 	}{
 		{"valid", func(*ImportConfig) {}, ""},
 		{"unsupported version", func(c *ImportConfig) { c.Version = 2 }, "unsupported config version"},

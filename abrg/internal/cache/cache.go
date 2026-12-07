@@ -217,9 +217,11 @@ func tableExists(ctx context.Context, conn *sql.DB, tableName string) (bool, err
 	return exists, nil
 }
 
-// applyThreadLimit caps DuckDB's threads per query; 0 keeps DuckDB's default of
-// one per core. Queries are mostly small point lookups, where using every core
-// only competes with request- and worker-level parallelism.
+// applyThreadLimit caps DuckDB's threads per query.
+// 0 keeps DuckDB's default of one per core.
+// Queries are mostly small point lookups,
+// where using every core only competes
+// with request- and worker-level parallelism.
 func applyThreadLimit(ctx context.Context, conn *sql.DB, v string) error {
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {
@@ -418,13 +420,16 @@ func (c *DuckDBCache) buildCityWardLgCodes(ctx context.Context) error {
 	return nil
 }
 
-// buildWardCandidates maps ward names to the cities that have them, for
-// addresses that start at the ward (e.g. "中区本町" tries "横浜市中区本町",
-// "名古屋市中区本町", ...). Candidates are ordered by prefecture code, then city,
-// because equally strong matches are returned in candidate order. The key is
-// normalized so 保土ヶ谷区 finds 保土ケ谷区; the city names stay raw because
-// the caller prepends one to the address and transforms the result itself.
-// It also lists the wards of each city, for addresses that leave the ward out
+// buildWardCandidates maps ward names to the cities that have them,
+// for addresses that start at the ward
+// (e.g. "中区本町" tries "横浜市中区本町", "名古屋市中区本町", ...).
+// Candidates are ordered by prefecture code, then city,
+// because equally strong matches are returned in candidate order.
+// The key is normalized so 保土ヶ谷区 finds 保土ケ谷区.
+// The city names stay raw because the caller prepends one to the address
+// and transforms the result itself.
+// It also lists the wards of each city,
+// for addresses that leave the ward out
 // (e.g. "熊本市上熊本" tries "熊本市中央区上熊本", "熊本市西区上熊本", ...).
 func (c *DuckDBCache) buildWardCandidates(ctx context.Context) error {
 	query := `

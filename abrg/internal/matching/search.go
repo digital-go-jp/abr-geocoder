@@ -88,11 +88,13 @@ func (n *Impl) normalizeBasic(ctx context.Context, nctx *normalizeContext) ([]mo
 	return n.handleFallback(ctx, nctx)
 }
 
-// tryDetailedSearch runs the two-stage residential/parcel searches for the
-// detected address category. Undetermined and unknown inputs try residential
-// first and add parcel results unless residential already produced a complete
-// detail match; any other category returns no results and leaves the caller
-// to fall back to basic results.
+// tryDetailedSearch runs the two-stage residential/parcel searches
+// for the detected address category.
+// Undetermined and unknown inputs try residential first
+// and add parcel results
+// unless residential already produced a complete detail match.
+// Any other category returns no results
+// and leaves the caller to fall back to basic results.
 func (n *Impl) tryDetailedSearch(ctx context.Context, nctx *normalizeContext) ([]model.MatchedResult, error) {
 	switch nctx.Input.Form.Type {
 	case model.NormalizeCategoryResidential:

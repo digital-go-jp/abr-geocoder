@@ -190,8 +190,9 @@ var pgTypeToDuckDBMap = map[string]string{
 	"DATE":             "DATE",
 }
 
-// pgTypeToDuckDB maps a PostgreSQL type to its DuckDB equivalent. The bool
-// reports whether the mapping was explicit; unmapped types fall back to VARCHAR.
+// pgTypeToDuckDB maps a PostgreSQL type to its DuckDB equivalent.
+// The bool reports whether the mapping was explicit.
+// Unmapped types fall back to VARCHAR.
 func pgTypeToDuckDB(pgType string) (string, bool) {
 	if strings.HasPrefix(pgType, "CHAR") {
 		return "VARCHAR", true

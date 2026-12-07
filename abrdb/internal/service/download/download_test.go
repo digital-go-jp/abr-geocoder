@@ -39,11 +39,11 @@ func TestNew(t *testing.T) {
 	})
 }
 
-// TestFilterMissingFiles covers the catalog/disk drift recovery used by
-// DownloadPendingFiles. The original bug (https://...) failed when
-// SyncPairImportStatus flagged a pair member as needs_import=true without also
-// flagging needs_download=true; on ephemeral storage the file was absent and
-// the import phase exploded.
+// TestFilterMissingFiles covers the catalog/disk drift recovery
+// used by DownloadPendingFiles.
+// The original bug (https://...) failed when SyncPairImportStatus flagged
+// a pair member as needs_import=true without also flagging needs_download=true.
+// On ephemeral storage the file was absent and the import phase exploded.
 func TestFilterMissingFiles(t *testing.T) {
 	tmp := t.TempDir()
 

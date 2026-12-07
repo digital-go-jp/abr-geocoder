@@ -22,8 +22,9 @@ func TestIssue336(t *testing.T) {
 
 	runNormalizeTests(t, []normalizeTestCase{
 		{
-			// 公団アパ―ト is the registered town name; the ― becomes a hyphen under
-			// dash normalization, which must not read アパ as an address number.
+			// 公団アパ―ト is the registered town name.
+			// The ― becomes a hyphen under dash normalization,
+			// which must not read アパ as an address number.
 			name:               "issue336-1 [宮城県仙台市宮城野区小田原幸町公団アパ―ト] katakana run in the town name",
 			query:              query("宮城県仙台市宮城野区小田原幸町公団アパ―ト"),
 			wantMatchLevel:     model.MatchLevelMachiaza,

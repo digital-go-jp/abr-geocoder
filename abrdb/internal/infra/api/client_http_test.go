@@ -193,8 +193,9 @@ func TestDownloadFile_Non200LeavesNoFiles(t *testing.T) {
 }
 
 func TestFetchFeed_RefetchesAfterError(t *testing.T) {
-	// The first logical fetch must exhaust every retry (1 + 3 retries = 4
-	// requests) before FetchFeed reports the error; the next call re-fetches.
+	// The first logical fetch must exhaust every retry
+	// (1 + 3 retries = 4 requests) before FetchFeed reports the error.
+	// The next call re-fetches.
 	var callCount atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if callCount.Add(1) <= 4 {

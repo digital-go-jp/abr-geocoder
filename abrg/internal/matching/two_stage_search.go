@@ -74,9 +74,9 @@ func (s *twoStageSearch) searchResidential(ctx context.Context, lgCode, machiaza
 		rsdtNum2 = numbers[2]
 	}
 
-	// If searchAddr carries chome notation (e.g. "舞浜2@:11"), the machiaza_id
-	// in hand may be the town without chome; the chome-specific one carries the
-	// chome number in its last three digits.
+	// If searchAddr carries chome notation (e.g. "舞浜2@:11"),
+	// the machiaza_id in hand may be the town without chome.
+	// The chome-specific one carries the chome number in its last three digits.
 	if parsed.HasChome && parsed.Chome != "" {
 		adjusted := adjustMachiazaIDForChome(machiazaID, parsed.Chome)
 		if adjusted != machiazaID {
@@ -276,11 +276,13 @@ func machiazaKey(basic *model.MatchedResult) (lgCode, machiazaID string, ok bool
 	return lgCode, machiazaID, true
 }
 
-// applyRsdtAddrFlg fills in rsdt_addr_flg, which is not in cache_parcel or
-// cache_rsdtdsp. A residential match is by definition in the 住居表示実施 part of
-// the machiaza, so the flag is always 1; inheriting it from basicResults would
-// report the base machiaza's flag, which in mixed rsdtdsp/parcel areas is 0 or
-// ambiguous (one row per flag) (issue #262).
+// applyRsdtAddrFlg fills in rsdt_addr_flg,
+// which is not in cache_parcel or cache_rsdtdsp.
+// A residential match is by definition in the 住居表示実施 part of the machiaza,
+// so the flag is always 1.
+// Inheriting it from basicResults would report the base machiaza's flag,
+// which in mixed rsdtdsp/parcel areas is 0 or ambiguous (one row per flag)
+// (issue #262).
 func applyRsdtAddrFlg(result, basic *model.MatchedResult, category model.Category) {
 	if result.IDs.RsdtAddrFlg != nil {
 		return

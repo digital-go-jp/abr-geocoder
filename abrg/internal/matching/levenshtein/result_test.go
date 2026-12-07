@@ -367,8 +367,9 @@ func TestIsFalseChomeMatch(t *testing.T) {
 		want       bool
 	}{
 		{
-			// 一ノ山 became "1ノ山" via kanji-to-arabic; that "1" is part of a place
-			// name, so matching "久保田1@" (久保田1丁目) would be a false chome match.
+			// 一ノ山 became "1ノ山" via kanji-to-arabic.
+			// That "1" is part of a place name,
+			// so matching "久保田1@" (久保田1丁目) would be a false chome match.
 			name:       "digit from place name is not a chome",
 			searchAddr: "久保田1ノ山:1523",
 			stdAddress: "久保田1@",

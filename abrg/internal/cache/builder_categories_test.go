@@ -140,8 +140,9 @@ func TestBuildCacheTables_Categories(t *testing.T) {
 				t.Errorf("parcel_count = %d, want %d", parcelCount, want)
 			}
 
-			// The built cache passes the open-time checks. The read-write
-			// connection must close first; a read-only open cannot coexist with it.
+			// The built cache passes the open-time checks.
+			// The read-write connection must close first.
+			// A read-only open cannot coexist with it.
 			if err := conn.Close(); err != nil {
 				t.Fatalf("close build connection: %v", err)
 			}

@@ -37,7 +37,8 @@ type normalizeState struct {
 }
 
 // normalizeContext combines input and state for normalization functions.
-// Input fields are immutable; State fields may be modified during processing.
+// Input fields are immutable.
+// State fields may be modified during processing.
 type normalizeContext struct {
 	Input normalizeInput
 	State normalizeState

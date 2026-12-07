@@ -19,12 +19,15 @@ func IsKanjiNumeral(r rune) bool {
 	return false
 }
 
-// IsParcelNumberPrefix reports whether r can stand in front of the digits of a
-// parcel number: one of the ten stems, the twelve branches or a katakana, which
-// is how ABR writes the iroha letters. ABR keeps the prefix in prc_num1 (甲402)
+// IsParcelNumberPrefix reports whether r can stand in front of the digits
+// of a parcel number:
+// one of the ten stems, the twelve branches or a katakana,
+// which is how ABR writes the iroha letters.
+// ABR keeps the prefix in prc_num1 (甲402)
 // while an address writes it between the town name and the digits
-// (白浜町甲402番地). A katakana that merely ends a town name answers yes as well;
-// the parcel lookup is what tells the two apart.
+// (白浜町甲402番地).
+// A katakana that merely ends a town name answers yes as well.
+// The parcel lookup is what tells the two apart.
 func IsParcelNumberPrefix(r rune) bool {
 	switch r {
 	case '甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸',

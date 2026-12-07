@@ -192,7 +192,8 @@ func TestImportCategoryBatch_LoadsPairsAndMarksImported(t *testing.T) {
 		t.Errorf("loaded text paths = %v, want %v", got, wantText)
 	}
 
-	// The text+pos pair carries a joined pos path; the text-only pair does not.
+	// The text+pos pair carries a joined pos path.
+	// The text-only pair does not.
 	loader.mu.Lock()
 	var prefPos, cityPos string
 	for _, c := range loader.calls {

@@ -56,8 +56,9 @@ func (n *Impl) tryWardExpansion(
 	}
 
 	// Only a candidate whose machiaza is absent reaches the Levenshtein search,
-	// which costs several times an exact lookup. Run every candidate without it
-	// first; when one resolves a machiaza, the others cannot do better.
+	// which costs several times an exact lookup.
+	// Run every candidate without it first.
+	// When one resolves a machiaza, the others cannot do better.
 	results, err := n.matchEach(ctx, query, addrs, form, true)
 	if err != nil {
 		return nil, err

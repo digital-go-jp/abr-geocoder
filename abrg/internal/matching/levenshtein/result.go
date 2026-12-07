@@ -127,8 +127,8 @@ func toMatchedResult(brd *repository.BasicResult, searchAddr string, searchRunes
 	result := repository.BasicResultToPartialNormalized(brd)
 
 	// Compute rune-based Levenshtein distance for accurate scoring.
-	// DuckDB's editdist3 is byte-based and used only for DB-level filtering;
-	// the actual score uses rune distance for correct Unicode handling.
+	// DuckDB's editdist3 is byte-based and used only for DB-level filtering.
+	// The actual score uses rune distance for correct Unicode handling.
 	result.Score = scoreRunes(searchRunes, brd.NormalizedAddress)
 	result.MatchLevel = matchlevel.DetermineMatchLevel(&result.IDs)
 	result.MatchedAddress = model.FormatAddress(&result.StructuredAddress)
