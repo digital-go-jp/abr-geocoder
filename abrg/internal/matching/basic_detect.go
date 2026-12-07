@@ -26,16 +26,16 @@ func (n *Impl) detectBasicResultsWithBasic(ctx context.Context, normalizedAddr, 
 
 	// の between numerals reads as a hyphen (5の3 is 5-3), but a town name may hold it (五之三町).
 	// When the number reading finds no town, the name reading is looked up.
-	candidates := []string{searchAddrWithColon}
+	selectedAddr, basicResults, err := n.detectBySearchAddr(ctx, searchAddrWithColon, pref, normalizedAddr, category)
+	if err != nil || len(basicResults) > 0 {
+		return pref, selectedAddr, basicResults, err
+	}
 	if strings.ContainsAny(searchAddr, "のノ") {
 		if withNo, _ := transform.TextForBasicNormalizedKeepingNo(searchAddr); withNo != searchAddrWithColon {
-			candidates = append(candidates, withNo)
-		}
-	}
-	for _, candidate := range candidates {
-		selectedAddr, basicResults, err := n.detectBySearchAddr(ctx, candidate, pref, normalizedAddr, category)
-		if err != nil || len(basicResults) > 0 {
-			return pref, selectedAddr, basicResults, err
+			selectedAddr, basicResults, err := n.detectBySearchAddr(ctx, withNo, pref, normalizedAddr, category)
+			if err != nil || len(basicResults) > 0 {
+				return pref, selectedAddr, basicResults, err
+			}
 		}
 	}
 

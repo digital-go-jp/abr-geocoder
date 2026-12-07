@@ -208,9 +208,8 @@ func extractUnmatchedWithColonAt(originalAddr, standardizedAddrPart, matchedAddr
 			// Found the pattern in standardizedAddrPart
 			afterChome := standardizedAddrPart[idx+len(pattern):]
 
-			// Check if the user wrote a chome ("X丁目") in the address
-			hasChomeInOriginal := strings.Contains(originalAddr, "丁目")
-			if hasChomeInOriginal && afterChome == afterColon && !strings.Contains(afterColon, "-") {
+			// The user wrote a chome ("X丁目") in the address.
+			if strings.Contains(originalAddr, "丁目") && afterChome == afterColon && !strings.Contains(afterColon, "-") {
 				// Chome was NOT matched, include it in unmatched
 				return standardizedAddrPart[idx:]
 			}

@@ -81,7 +81,7 @@ func loadMixedMachiaza(ctx context.Context, db *stmtCache) (map[string]struct{},
 }
 
 // clearMixedRsdtAddrFlg sets the rsdt_addr_flg of each result in a mixed
-// machiaza to null, as the forward matcher does (issue #262): the part of such
+// machiaza to null, as the forward matcher does: the part of such
 // a machiaza a parcel or a machiaza point lies in is unknown.
 func clearMixedRsdtAddrFlg[T any](r *DB, results []T, base func(*T) *ReverseBaseFields) ([]T, error) {
 	mixed, err := r.mixedMachiaza()

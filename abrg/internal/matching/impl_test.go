@@ -181,7 +181,8 @@ func TestConvertColonToChome(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := convertColonToChome(parseSearchAddr(tt.searchAddr)).String(); got != tt.expected {
+			converted, _ := convertColonToChome(parseSearchAddr(tt.searchAddr))
+			if got := converted.String(); got != tt.expected {
 				t.Errorf("convertColonToChome(%q) = %q, want %q", tt.searchAddr, got, tt.expected)
 			}
 		})

@@ -71,7 +71,7 @@ const katakanaToHiraganaOffset = 'ア' - 'あ'
 // IsAddressNumberRune reports whether r is a digit used in Japanese address numbers.
 // Includes ASCII digits, full-width digits, and kanji numerals.
 func IsAddressNumberRune(r rune) bool {
-	if char.IsASCIIDigit(r) || r >= '０' && r <= '９' {
+	if char.IsDigit(r) {
 		return true
 	}
 	return IsKanjiNumeral(r)

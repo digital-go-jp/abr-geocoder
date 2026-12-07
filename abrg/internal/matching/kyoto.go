@@ -5,6 +5,7 @@ package matching
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -110,11 +111,9 @@ func (n *Impl) severalTownsNamed(ctx context.Context, name, pref string) (bool, 
 	if err != nil {
 		return false, err
 	}
-	towns := make([]model.MatchedResult, 0, len(rows))
-	for i := range rows {
-		towns = append(towns, repository.BasicResultToNormalized(&rows[i]))
-	}
-	return len(towns) > 0 && spansMachiaza(towns), nil
+	return slices.ContainsFunc(rows, func(row repository.BasicResult) bool {
+		return row.LgCode != rows[0].LgCode || row.MachiazaID != rows[0].MachiazaID
+	}), nil
 }
 
 // namesAnotherTown reports whether the first of results is in a town other than town.

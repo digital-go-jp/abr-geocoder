@@ -128,7 +128,7 @@ func (s *twoStageSearch) setChomeName(ctx context.Context, result *model.Matched
 		return fmt.Errorf("chome name search: %w", err)
 	}
 	if abr == nil {
-		chome := parsed.Chome + "丁目"
+		chome := parsed.Chome + chomeSuffix
 		result.StructuredAddress.Chome = &chome
 		return nil
 	}
