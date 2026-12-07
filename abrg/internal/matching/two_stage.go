@@ -28,7 +28,7 @@ func (n *Impl) tryTwoStageResidential(ctx context.Context, nctx *normalizeContex
 	var converted parsedAddress
 	chomeConverted := false
 	if namesNoChome(basic) {
-		converted, chomeConverted = convertedToChome(plain)
+		converted, chomeConverted = convertColonToChome(plain)
 	}
 	hasResidences := basic.Machiaza.RsdtdspCount > 0
 
@@ -111,7 +111,7 @@ func (n *Impl) tryTwoStageParcel(ctx context.Context, nctx *normalizeContext) ([
 	// A match that names its chome (菅原通１丁 in 菅原通1丁10番地3) keeps its numbers as they are.
 	parsedSearchAddr := parseSearchAddr(searchAddr)
 	candidates := []parsedAddress{parsedSearchAddr}
-	if adjusted, ok := convertedToChome(parsedSearchAddr); ok && namesNoChome(basic) {
+	if adjusted, ok := convertColonToChome(parsedSearchAddr); ok && namesNoChome(basic) {
 		candidates = []parsedAddress{adjusted, parsedSearchAddr}
 		if firstNumberBeforeBan(&nctx.Input) {
 			candidates = []parsedAddress{parsedSearchAddr, adjusted}

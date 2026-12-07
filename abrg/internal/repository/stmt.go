@@ -16,8 +16,8 @@ type stmtCache struct {
 }
 
 // stmt returns the prepared statement for query, preparing it on first use.
-// It returns nil when query has no parameters or fails to prepare; the caller then runs it on sql.DB,
-// which reports the failure.
+// It returns nil when query has no parameters or fails to prepare.
+// The caller then runs it on sql.DB, which reports the failure.
 // Statements stay open until the database closes.
 func (c *stmtCache) stmt(ctx context.Context, query string, args []any) *sql.Stmt {
 	if len(args) == 0 {

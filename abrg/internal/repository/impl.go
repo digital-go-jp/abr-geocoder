@@ -13,7 +13,7 @@ import (
 
 type DB struct {
 	db *stmtCache
-	// mixedMachiaza is loaded on first use; see loadMixedMachiaza.
+	// mixedMachiaza runs loadMixedMachiaza on first use.
 	mixedMachiaza func() (map[string]struct{}, error)
 }
 

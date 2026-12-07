@@ -132,7 +132,8 @@ type IDs struct {
 
 // MachiazaData describes what the cache holds under a machiaza.
 // The matcher reads the counts to pick the second-stage search.
-// Names supplies the notation of the response; the rest is not part of any response.
+// Names supplies the notation of the response.
+// The rest is not part of any response.
 type MachiazaData struct {
 	HasChome     bool // The oaza has chome variations
 	ParcelCount  int  // Parcel records under this machiaza

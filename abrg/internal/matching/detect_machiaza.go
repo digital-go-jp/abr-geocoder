@@ -324,7 +324,7 @@ func bestLotHolders(ctx context.Context, repo basicFinder, candidates []model.Ma
 	bestHeld := 0
 	for i := range candidates {
 		// One machiaza appears as consecutive rows, one per rsdt_addr_flg.
-		if i > 0 && !spansMachiaza(candidates[i-1:i+1]) {
+		if i > 0 && sameMachiaza(candidates[i-1], candidates[i]) {
 			continue
 		}
 		held, err := lotHeld(ctx, repo, &candidates[i], category, num1, num2)
@@ -403,10 +403,8 @@ func splitLot(numbers string) (num1, num2 string) {
 // spansMachiaza reports whether results come from more than one machiaza.
 // One machiaza can appear twice, once per rsdt_addr_flg.
 func spansMachiaza(results []model.MatchedResult) bool {
-	first := &results[0].IDs
 	for i := 1; i < len(results); i++ {
-		ids := &results[i].IDs
-		if derefString(ids.LgCode) != derefString(first.LgCode) || derefString(ids.MachiazaID) != derefString(first.MachiazaID) {
+		if !sameMachiaza(results[i], results[0]) {
 			return true
 		}
 	}
