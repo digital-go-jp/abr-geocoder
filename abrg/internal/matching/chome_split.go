@@ -20,7 +20,8 @@ var (
 	chomeDetail = matchlevel.Detail(model.MatchLevelMachiazaDetail)
 
 	// lotBeforeTextPattern splits the text after a chome into the lot number it starts with and the text that follows.
-	lotBeforeTextPattern = regexp.MustCompile(`^([0-9]+(?:-[0-9]+)*)?([^0-9-].*)$`)
+	// A hyphen may come before the lot number, and another between the lot number and the text.
+	lotBeforeTextPattern = regexp.MustCompile(`^-?([0-9]+(?:-[0-9]+)*)?(-?)([^0-9-].*)$`)
 
 	// floorPattern matches the floor mark F right after a number (3F, 3F山田ビル).
 	floorPattern = regexp.MustCompile(`^[Ff]([^A-Za-z]|$)`)
@@ -31,6 +32,7 @@ var (
 // A lot number that runs into a name stays with the chome (3丁目235エクセル becomes 3丁目235 エクセル).
 // Any other text is split off right after 丁目 (2丁目字西浦1417 becomes 2丁目 字西浦1417).
 // A number that the text gives a unit to is split off the same way (1丁目37号, 1丁目2階).
+// A hyphen at either end of the lot number is dropped (3丁目-2-17パレス becomes 3丁目2-17 パレス, 3丁目16-タワー becomes 3丁目16 タワー).
 // It reports false when only a lot number follows the chome.
 func splitAfterChome(normalizedAddr string) (string, bool) {
 	addrPart, _, _ := strings.Cut(normalizedAddr, " ")
@@ -46,11 +48,13 @@ func splitAfterChome(normalizedAddr string) (string, bool) {
 	if m == nil {
 		return "", false
 	}
-	lot, text := m[1], m[2]
-	if lot != "" && !normalize.SameAddressToken(text) && !floorPattern.MatchString(text) {
-		chomeEnd += len(lot)
+	lot, hyphen, text := m[1], m[2], m[3]
+	rest := text + normalizedAddr[len(addrPart):]
+	// A hyphen separates the number from the text, so the text is neither its unit nor its floor mark (16-区民センター, 3-F棟).
+	if lot != "" && (hyphen != "" || !normalize.SameAddressToken(text) && !floorPattern.MatchString(text)) {
+		return normalizedAddr[:chomeEnd] + lot + " " + rest, true
 	}
-	return normalizedAddr[:chomeEnd] + " " + normalizedAddr[chomeEnd:], true
+	return normalizedAddr[:chomeEnd] + " " + lot + rest, true
 }
 
 // tryAfterChomeSplit retries an address that writes text right after a chome with the text split off.
