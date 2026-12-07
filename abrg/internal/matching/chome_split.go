@@ -22,9 +22,6 @@ var (
 	// lotBeforeTextPattern splits the text after a chome into the lot number it starts with and the text that follows.
 	// A hyphen may come before the lot number, and another between the lot number and the text.
 	lotBeforeTextPattern = regexp.MustCompile(`^-?([0-9]+(?:-[0-9]+)*)?(-?)([^0-9-].*)$`)
-
-	// floorPattern matches the floor mark F right after a number (3F, 3F山田ビル).
-	floorPattern = regexp.MustCompile(`^[Ff]([^A-Za-z]|$)`)
 )
 
 // firstChomeEnd returns the index right after the first chome in addrPart.
@@ -59,8 +56,8 @@ func splitAfterChome(normalizedAddr string) (string, bool) {
 	}
 	lot, hyphen, text := m[1], m[2], m[3]
 	rest := text + normalizedAddr[len(addrPart):]
-	// A hyphen separates the number from the text, so the text is neither its unit nor its floor mark (16-区民センター, 3-F棟).
-	if lot != "" && (hyphen != "" || !normalize.SameAddressToken(text) && !floorPattern.MatchString(text)) {
+	// A hyphen separates the number from the text, so the text is not its unit (16-区民センター).
+	if lot != "" && (hyphen != "" || !normalize.SameAddressToken(text)) {
 		return normalizedAddr[:chomeEnd] + lot + " " + rest, true
 	}
 	return normalizedAddr[:chomeEnd] + " " + lot + rest, true
