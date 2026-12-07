@@ -53,8 +53,9 @@ func NormalizeDashes(s string) (string, bool) {
 
 // scanDashBytes reports whether s may hold a character dashReplacer knows
 // (variant) and whether it holds the katakana prolonged sound mark ー
-// (prolonged). Every character dashReplacer knows starts with E2 or EF, or
-// with E3 80; ー (U+30FC) is E3 83 BC.
+// (prolonged).
+// Every character dashReplacer knows starts with E2 or EF, or with E3 80.
+// ー (U+30FC) is E3 83 BC.
 func scanDashBytes(s string) (variant, prolonged bool) {
 	for i := 0; i < len(s); i++ {
 		switch {

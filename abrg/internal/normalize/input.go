@@ -19,7 +19,8 @@ const EnvMaxAddressLength = "ABRG_MAX_ADDRESS_LENGTH"
 // stays far below the 64 KiB a CLI input line may have.
 const maxAddressLengthCap = 1000
 
-// maxAddressLength is the limit in effect; ConfigureMaxAddressLength sets it at startup.
+// maxAddressLength is the limit in effect.
+// ConfigureMaxAddressLength sets it at startup.
 var maxAddressLength = DefaultMaxAddressLength
 
 var (

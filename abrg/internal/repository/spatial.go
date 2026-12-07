@@ -124,7 +124,7 @@ func nearestScan(table, alias, cols, prefClause string, params SpatialParams) st
 // nearestDetailQuery builds the query for cache_rsdtdsp or cache_parcel. It
 // limits the rows before joining cache_machiaza. detailCols are in the order
 // the row scanner expects.
-// A mixed machiaza joins as one row per rsdt_addr_flg; see dedupeRows.
+// A mixed machiaza joins as one row per rsdt_addr_flg, which dedupeRows reduces to one.
 func nearestDetailQuery(table, alias string, detailCols []string, prefClause string, params SpatialParams) string {
 	cols := alias + ".lg_code, " + alias + ".machiaza_id, " + qualifyColumns(alias, detailCols)
 	return fmt.Sprintf(`
@@ -146,8 +146,8 @@ func nearestDetailQuery(table, alias string, detailCols []string, prefClause str
 
 // dedupeRows keeps the first of the rows sharing a key.
 // The cache_machiaza join of nearestDetailQuery repeats each row of a mixed
-// machiaza once per rsdt_addr_flg; the copies differ only in that flag, which
-// the caller then sets.
+// machiaza once per rsdt_addr_flg.
+// The copies differ only in that flag, which the caller then sets.
 func dedupeRows[T any](rows []T, key func(*T) string) []T {
 	seen := make(map[string]struct{}, len(rows))
 	kept := rows[:0]

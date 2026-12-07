@@ -234,8 +234,8 @@ func applyThreadLimit(ctx context.Context, conn *sql.DB, v string) error {
 	return nil
 }
 
-// applyMemoryLimit caps the memory DuckDB keeps for cached blocks; an empty
-// value keeps DuckDB's default, 80% of the smaller of the machine's memory and
+// applyMemoryLimit caps the memory DuckDB keeps for cached blocks.
+// An empty value keeps DuckDB's default, 80% of the smaller of the machine's memory and
 // the container's cgroup limit. DuckDB holds every block it has read up to the
 // limit. A container whose cgroup carries no limit of its own, such as a
 // Fargate task without a container-level memory setting, gets a default above
