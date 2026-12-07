@@ -49,6 +49,33 @@ func TestSplitAfterChome(t *testing.T) {
 	}
 }
 
+func TestSplitAfterMatchedName(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		matched string
+		want    string
+		wantOK  bool
+	}{
+		{name: "text after chome", input: "北狭通三丁目24番屋敷", matched: "兵庫県神戸市中央区北長狭通３丁目", want: "北狭通三丁目 24番屋敷", wantOK: true},
+		{name: "lot number running into a name", input: "桜丘町四丁目14VORT渋谷桜丘3階", matched: "東京都渋谷区桜丘町", want: "桜丘町四丁目 14VORT渋谷桜丘3階", wantOK: true},
+		{name: "town name going on after chome", input: "松原上る二丁目富永町356SAKURAビル", matched: "京都府京都市下京区河原町通松原上る二丁目富永町", want: "松原上る二丁目富永町 356SAKURAビル", wantOK: true},
+		{name: "text after the first space is kept", input: "六丁目字南3番先 6街区1画地", matched: "宮城県仙台市若林区六丁目", want: "六丁目 字南3番先 6街区1画地", wantOK: true},
+		{name: "another town name after chome", input: "白川橋東入四丁目中之町203", matched: "京都府京都市東山区三条通白川橋東入二丁目西町", want: "白川橋東入四丁目 中之町203", wantOK: true},
+		{name: "nothing after the town name", input: "松原上る二丁目富永町", matched: "京都府京都市下京区河原町通松原上る二丁目富永町"},
+		{name: "chome alone", input: "虎ノ門1丁目", matched: "東京都港区虎ノ門１丁目"},
+		{name: "no chome", input: "紀尾井町1-3山田ビル", matched: "東京都千代田区紀尾井町"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := splitAfterMatchedName(tt.input, tt.matched)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("splitAfterMatchedName(%q, %q) = %q, %v, want %q, %v", tt.input, tt.matched, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
 func TestNameContinuesAfterChome(t *testing.T) {
 	tests := []struct {
 		input string
