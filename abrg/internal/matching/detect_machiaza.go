@@ -275,7 +275,8 @@ func queryAddressResults(ctx context.Context, repo basicFinder, address, prefCod
 	return results, nil
 }
 
-// selectHoldingLot returns the candidate the input lot is in.
+// selectHoldingLot returns the candidate the input lot is in,
+// or the one asWritten chooses when the address writes no lot or no candidate holds it.
 // Among top, the candidates tied by spelling, it prefers the one holding the most of the lot.
 // Same-named machiaza that differ only in 大字 or 字 can both hold numbers,
 // and only the input lot tells which of them the address is in.
@@ -284,11 +285,10 @@ func queryAddressResults(ctx context.Context, repo basicFinder, address, prefCod
 // because a same-named machiaza spelled differently (萬願寺 for 万願寺) may hold the numbers of the area.
 // Two spellings that both hold numbers are separate areas, so the spelling decides there.
 // Among candidates holding the lot equally, the spelling of originalAddr with 大字 and 字 decides.
-// top[0] is returned when no candidate holds the lot.
 func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.MatchedResult, originalAddr string, lot lotQuery) ([]model.MatchedResult, error) {
 	num1, num2 := splitLot(lot.numbers)
 	if num1 == "" {
-		return top[:1], nil
+		return asWritten(top, originalAddr), nil
 	}
 	var holders []model.MatchedResult
 	var err error
@@ -305,9 +305,26 @@ func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.Ma
 		}
 	}
 	if len(holders) == 0 {
-		return top[:1], nil
+		return asWritten(top, originalAddr), nil
 	}
 	return levenshtein.TopByJaccardAsWritten(holders, originalAddr)[:1], nil
+}
+
+// asWritten returns the one of top that no lot tells apart.
+// When several machiaza of top hold numbers, they are separate areas,
+// and the one spelled as originalAddr with 大字 and 字 is returned.
+// Otherwise top[0] is returned, because a machiaza holding no numbers is a second record of the one that does.
+func asWritten(top []model.MatchedResult, originalAddr string) []model.MatchedResult {
+	var numbered []model.MatchedResult
+	for i := range top {
+		if top[i].Machiaza.ParcelCount > 0 || top[i].Machiaza.RsdtdspCount > 0 {
+			numbered = append(numbered, top[i])
+		}
+	}
+	if !spansMachiaza(numbered) {
+		return top[:1]
+	}
+	return levenshtein.TopByJaccardAsWritten(numbered, originalAddr)[:1]
 }
 
 // How much of the input lot a candidate holds, from least to most.
