@@ -216,7 +216,11 @@ func TestSelectHoldingLotAmongWholeHolders(t *testing.T) {
 		{"spelling without 大字 decides between parcels", []model.MatchedResult{oazaParcel, plainParcel}, nil, "奥州市袋町1-1", "1-1", "0003000"},
 		{"spelling with 大字 decides between parcels", []model.MatchedResult{plainParcel, oazaParcel}, nil, "奥州市大字袋町1-1", "1-1", "0001000"},
 		{"spelling decides among other spellings holding the lot", []model.MatchedResult{empty}, []model.MatchedResult{empty, oazaParcel, plainParcel}, "奥州市袋町1-1", "1-1", "0003000"},
-		{"top is kept over spelling when no candidate holds the lot", []model.MatchedResult{plainParcel, oazaParcel}, nil, "奥州市大字袋町9-9", "9-9", "0003000"},
+		{"spelling decides between candidates holding numbers when none holds the lot", []model.MatchedResult{plainParcel, oazaParcel}, nil, "奥州市大字袋町9-9", "9-9", "0001000"},
+		{"spelling decides between candidates holding numbers when no lot is written", []model.MatchedResult{plainParcel, oazaParcel}, nil, "奥州市大字袋町", "", "0001000"},
+		{"top is kept when it alone holds numbers and none holds the lot", []model.MatchedResult{plainParcel, candidate("0005000", "大字袋町", 0, 0)}, nil, "奥州市大字袋町9-9", "9-9", "0003000"},
+		{"two rows of one machiaza are one area", []model.MatchedResult{plainParcel, plainParcel, candidate("0005000", "大字袋町", 0, 0)}, nil, "奥州市大字袋町", "", "0003000"},
+		{"top is kept when it alone holds numbers and no lot is written", []model.MatchedResult{plainParcel, candidate("0005000", "大字袋町", 0, 0)}, nil, "奥州市大字袋町", "", "0003000"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
