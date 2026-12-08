@@ -19,3 +19,13 @@ func hiraganaToKatakana(s string) (string, bool) {
 	}, s)
 	return result, changed
 }
+
+// NameKey returns name with the spellings a place name is written in folded into one,
+// so that 七ヶ浜町 and 七ケ浜町, or 日の出町 and 日ノ出町, give the same key.
+// The key of a name is a prefix of the key of an address starting with it,
+// as long as no replacement spans the end of the name.
+func NameKey(name string) string {
+	name, _ = StandardizeSpecialChars(name)
+	name, _ = hiraganaToKatakana(name)
+	return name
+}
