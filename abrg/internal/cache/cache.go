@@ -281,7 +281,7 @@ type Lookups struct {
 	WardCandidates  map[string][]WardCandidate   // Maps ward names to all candidate cities (e.g., "中区" -> [{横浜市中区, ...}, ...])
 	CityWards       map[string][]string          // Maps a prefecture and city to its wards joined to the city (e.g., "熊本県熊本市" -> [熊本市中央区, ...])
 	CityBoundary    *util.CityBoundary           // Longest-prefix city-boundary matcher over all city names
-	CountyCities    map[string]map[string]string // Maps a prefecture and a town or village in a county to the county (e.g., "宮城県" -> "涌谷町" -> "遠田郡")
+	CountyCities    map[string]map[string]string // Maps a prefecture and a town or village in a county to the county (e.g., "宮城県" -> "涌谷町" -> "遠田郡"), the town keyed by transform.NameKey
 }
 
 // Lookups returns the in-memory lookups.
@@ -465,17 +465,12 @@ func (c *DuckDBCache) buildWardCandidates(ctx context.Context) error {
 	return rows.Err()
 }
 
-// buildCountyCities maps each town and village in a county to the county, per
-// prefecture, for addresses that leave the county out (e.g. "宮城県涌谷町").
-// A name found in more than one county of a prefecture is left out, since the
-// county it belongs to cannot be told.
+// buildCountyCities loads CountyCities from the towns and villages that are in a county.
 func (c *DuckDBCache) buildCountyCities(ctx context.Context) error {
 	query := `
-		SELECT pref, city, any_value(county)
+		SELECT DISTINCT pref, city, county
 		FROM cache_city
 		WHERE county IS NOT NULL AND county != ''
-		GROUP BY pref, city
-		HAVING count(DISTINCT county) = 1
 	`
 
 	rows, err := c.db.QueryContext(ctx, query)
@@ -484,17 +479,48 @@ func (c *DuckDBCache) buildCountyCities(ctx context.Context) error {
 	}
 	defer func() { _ = rows.Close() }()
 
-	c.lookups.CountyCities = make(map[string]map[string]string)
+	var towns []countyTown
 	for rows.Next() {
-		var pref, city, county string
-		if err := rows.Scan(&pref, &city, &county); err != nil {
+		var t countyTown
+		if err := rows.Scan(&t.pref, &t.city, &t.county); err != nil {
 			return fmt.Errorf("failed to scan county city row: %w", err)
 		}
-		if c.lookups.CountyCities[pref] == nil {
-			c.lookups.CountyCities[pref] = make(map[string]string)
-		}
-		c.lookups.CountyCities[pref][city] = county
+		towns = append(towns, t)
+	}
+	if err := rows.Err(); err != nil {
+		return err
 	}
 
-	return rows.Err()
+	c.lookups.CountyCities = countyCities(towns)
+	return nil
+}
+
+// countyTown is a town or village with the county it is in.
+type countyTown struct {
+	pref, city, county string
+}
+
+// countyCities maps each town and village to its county, per prefecture,
+// for addresses that leave the county out (e.g. "宮城県涌谷町").
+// The names are keyed by transform.NameKey,
+// so that a name written in another spelling finds its county.
+// A key found in more than one county of a prefecture is left out,
+// since the county it belongs to cannot be told.
+func countyCities(towns []countyTown) map[string]map[string]string {
+	out := make(map[string]map[string]string)
+	var ambiguous []countyTown
+	for _, t := range towns {
+		if out[t.pref] == nil {
+			out[t.pref] = make(map[string]string)
+		}
+		key := transform.NameKey(t.city)
+		if other, ok := out[t.pref][key]; ok && other != t.county {
+			ambiguous = append(ambiguous, countyTown{pref: t.pref, city: key})
+		}
+		out[t.pref][key] = t.county
+	}
+	for _, a := range ambiguous {
+		delete(out[a.pref], a.city)
+	}
+	return out
 }
