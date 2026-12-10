@@ -1640,7 +1640,7 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 		},
 		{
 			// 大字名の「ノ」が省略
-			// 入力「上町１」→ DB「上ノ町」だが、「ノ」の差異で未マッチ
+			// 入力「上町１」は、DB の「上ノ町」に届く
 			name: "jat045 [愛知県春日井市上町１]",
 			query: model.MatchQuery{
 				Address:  "愛知県春日井市上町１",
@@ -1648,9 +1648,9 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				Pref:     "all",
 				Limit:    1,
 			},
-			wantMatchLevel:       model.MatchLevelCity,
-			wantMatchedAddress:   "愛知県春日井市",
-			wantUnmatchedAddress: []string{"上町1"},
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "愛知県春日井市上ノ町１丁目",
+			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				"pref":          "愛知県",
 				"county":        nil,
@@ -1658,8 +1658,8 @@ func TestJapaneseAddressTestdata(t *testing.T) {
 				"ward":          nil,
 				"machiaza_dist": nil,
 				"kyoto_st":      nil,
-				"oaza_cho":      nil,
-				"chome":         nil,
+				"oaza_cho":      "上ノ町",
+				"chome":         "１丁目",
 				"koaza":         nil,
 				"blk_num":       nil,
 				"rsdt_num":      nil,

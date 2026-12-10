@@ -41,6 +41,71 @@ func TestCorpusInputs(t *testing.T) {
 			wantUnmatchedAddress: []string{"5-2-3"},
 		},
 		{
+			// 3-183-1 writes lot 183-1 of the koaza 第３地割 without the word 地割.
+			// lg_code=032051 machiaza_id=0054113 is 葛第３地割 in 花巻市.
+			name:               "chiwari written as the first number of the lot",
+			query:              query("岩手県花巻市葛３－１８３－１", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "岩手県花巻市葛第３地割183-1",
+		},
+		{
+			// 49-12 writes lot 12 of the koaza ４９地割, which this town records without 第.
+			// lg_code=033669 machiaza_id=0041101 is 耳取４９地割 in 西和賀町.
+			name:                 "chiwari recorded without 第",
+			query:                query("岩手県和賀郡西和賀町耳取49-12", model.CategoryBasic),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "岩手県和賀郡西和賀町耳取４９地割",
+			wantUnmatchedAddress: []string{"12"},
+		},
+		{
+			// 晴山 has no 第９９地割, and a 地割 of another number is not the one written.
+			name:                 "chiwari of a number the town does not have",
+			query:                query("岩手県九戸郡軽米町大字晴山99-35", model.CategoryBasic),
+			wantMatchLevel:       model.MatchLevelCity,
+			wantMatchedAddress:   "岩手県九戸郡軽米町",
+			wantUnmatchedAddress: []string{"大字晴山99-35"},
+		},
+		{
+			// 沢内村 wrote 第 before its 地割 until it merged into 西和賀町, which records none.
+			// lg_code=033669 machiaza_id=0015106 is 沢内字太田２地割, not １２地割.
+			name:               "chiwari written with a 第 the town does not record",
+			query:              query("岩手県和賀郡西和賀町沢内字太田第2地割81番地1", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "岩手県和賀郡西和賀町沢内字太田２地割81-1",
+		},
+		{
+			// lg_code=032051 machiaza_id=0010103 is 石鳥谷町北寺林第１１地割.
+			name:               "chiwari written without the 第 the town records",
+			query:              query("岩手県花巻市石鳥谷町北寺林11地割107-1", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "岩手県花巻市石鳥谷町北寺林第１１地割107-1",
+		},
+		{
+			// Without the 地割, the address stops at 川目町, a town of another name.
+			// lg_code=032018 machiaza_id=0095101 is 川目第１地割.
+			name:                 "chiwari left out where another town is found first",
+			query:                query("岩手県盛岡市川目1-1", model.CategoryAll),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "岩手県盛岡市川目第１地割",
+			wantUnmatchedAddress: []string{"1"},
+		},
+		{
+			// ABR records 大ケ生 without 地割 and 大ヶ生 with them as two towns.
+			// lg_code=032018 machiaza_id=0286101 is 大ヶ生３２地割.
+			name:               "chiwari left out under a town recorded twice",
+			query:              query("岩手県盛岡市大ヶ生32-1", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "岩手県盛岡市大ヶ生３２地割1",
+		},
+		{
+			// The lot is found under the town as written, so 94 is not read as a 地割.
+			// lg_code=033014 machiaza_id=0041000 is 七ツ森 in 雫石町.
+			name:               "lot found without reading a chiwari",
+			query:              query("岩手県岩手郡雫石町七ッ森９４番地７９", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "岩手県岩手郡雫石町七ツ森94-79",
+		},
+		{
 			// 1Ｆ－Ｂ in the building name is not a branch of the lot.
 			// lg_code=122076 machiaza_id=0076000 is 根本.
 			name:                 "letter after hyphen is not a lot branch",

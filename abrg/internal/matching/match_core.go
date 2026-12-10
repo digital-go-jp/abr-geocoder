@@ -85,6 +85,14 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 		return numberedKoaza, nil
 	}
 
+	chiwari, err := n.tryChiwariForms(ctx, query, normalizedAddr, form, results)
+	if err != nil {
+		return nil, err
+	}
+	if chiwari != nil {
+		return chiwari, nil
+	}
+
 	afterChomeSplit, err := n.tryAfterChomeSplit(ctx, query, normalizedAddr, form, results)
 	if err != nil {
 		return nil, err

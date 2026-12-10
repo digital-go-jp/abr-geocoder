@@ -36,7 +36,7 @@ type BasicResult struct {
 
 // LevenshteinParams holds parameters for fuzzy Levenshtein search.
 type LevenshteinParams struct {
-	SearchAddr string   // Address to search for (used for editdist3 and location filter extraction)
+	SearchAddr string   // Address to search for (used for the distance and location filter extraction)
 	PrefCode   string   // Prefecture code filter
 	LgCode     string   // Local government code filter
 	MachiazaID string   // Machiaza ID filter (first 4 chars used for prefix match)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
@@ -60,20 +61,20 @@ func (r *DB) FindCityRecord(ctx context.Context, p CityRecordParams) (*CityResul
 	return result, nil
 }
 
-// FindCityRecordFuzzy returns the city of the prefecture closest to CityPart by editdist3.
+// FindCityRecordFuzzy returns the city of the prefecture closest to CityPart by util.EditDistance.
 // SoleOneCharApart of the result tells whether the name alone identifies the city.
 func (r *DB) FindCityRecordFuzzy(ctx context.Context, p CityFuzzyParams) (*CityResult, error) {
 	if p.PrefCode == "" || p.PrefCode == model.All {
 		return nil, nil
 	}
 
-	// editdist3 counts bytes, so one_off compares the names character by character.
+	// dist weighs a kanji or kana as 3, so one_off compares the names character by character.
 	query := `WITH written AS (SELECT ? AS name)
 		SELECT lg_code, pref, county, city, ward,
 			one_off AND count(*) FILTER (WHERE one_off) OVER () = 1
 		FROM (
 			SELECT lg_code, pref, county, city, ward,
-				editdist3(name, normalized_address) AS dist,
+				` + duckdb.EditDistanceFunc + `(name, normalized_address) AS dist,
 				length(normalized_address) = length(name) AND len(list_filter(
 					range(1, length(name) + 1),
 					lambda i: name[i] != normalized_address[i])) = 1 AS one_off
@@ -96,7 +97,7 @@ const maxCandidateLgCodes = 20
 // nearest first, to scope a search with no detected code. cache_city holds one
 // row per city and ward, so the lookup is cheap.
 func (r *DB) FindCandidateLgCodes(ctx context.Context, p CityFuzzyParams) ([]string, error) {
-	inner := `SELECT lg_code, editdist3(?, normalized_address) AS dist FROM cache_city`
+	inner := "SELECT lg_code, " + editDistance + " AS dist FROM cache_city"
 	args := []any{p.CityPart}
 
 	if p.PrefCode != "" && p.PrefCode != model.All {
