@@ -1,6 +1,6 @@
 module github.com/digital-go-jp/abr-geocoder
 
-go 1.27.0
+go 1.27.5
 
 require (
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
