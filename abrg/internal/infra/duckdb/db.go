@@ -33,9 +33,17 @@ func ResolvePath(flagValue, configValue string) string {
 	return configValue
 }
 
-// Open opens a DuckDB connection to the given path.
+// Open opens a DuckDB connection to the given path and registers EditDistanceFunc on it.
 func Open(path string) (*sql.DB, error) {
-	return duck.Open(path)
+	db, err := duck.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := registerEditDistance(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return db, nil
 }
 
 // OpenReadOnly opens a read-only DuckDB connection.
