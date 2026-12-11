@@ -143,6 +143,12 @@ func loadFromPostgres(ctx context.Context, conn *sql.DB, phaseSec map[string]flo
 	}
 	phaseSec["pg_extension"] = time.Since(pgExtStart).Seconds()
 
+	// The extension would otherwise send a whole join to PostgreSQL, which runs it far slower than DuckDB.
+	// The setting applies to databases attached after it.
+	if _, err := conn.ExecContext(ctx, "SET GLOBAL pg_enable_remote_pushdown = false"); err != nil {
+		return fmt.Errorf("failed to disable remote pushdown: %w", err)
+	}
+
 	dbCfg := db.LoadDBConfigFromEnv()
 	secretSQL := db.BuildPostgresSecretSQL(dbCfg, "pg_secret")
 	if _, err := conn.ExecContext(ctx, secretSQL); err != nil {

@@ -53,6 +53,7 @@ type Impl struct {
 	countyCities    map[string]map[string]string
 	cityWards       map[string][]string
 	cityBoundary    *util.CityBoundary
+	chiwariOazas    map[string][]cache.ChiwariOaza
 	twoStageSearch  *twoStageSearch
 	hasResidential  bool
 	hasParcel       bool
@@ -72,6 +73,7 @@ func NewMatcher(repo implQuerier, lookups cache.Lookups, hasResidential, hasParc
 		countyCities:    lookups.CountyCities,
 		cityWards:       lookups.CityWards,
 		cityBoundary:    lookups.CityBoundary,
+		chiwariOazas:    lookups.ChiwariOazas,
 		twoStageSearch:  newTwoStageSearch(repo),
 		hasResidential:  hasResidential,
 		hasParcel:       hasParcel,

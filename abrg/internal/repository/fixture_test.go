@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/digital-go-jp/abr-geocoder/common/duck"
-
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/schema"
 )
 
@@ -52,7 +51,7 @@ func newFixtureRepo(t *testing.T) *DB {
 	t.Helper()
 	ctx := context.Background()
 
-	db, err := duck.Open("")
+	db, err := duckdb.Open("")
 	if err != nil {
 		t.Fatalf("open in-memory duckdb: %v", err)
 	}
@@ -77,6 +76,8 @@ func newFixtureRepo(t *testing.T) *DB {
 		 VALUES (13, '131016', '0001000', 1, '東京都', NULL, '千代田区', NULL,
 			 NULL, '紀尾井町', NULL, NULL, NULL, 0,
 			 '1000代田区紀尾井町', FALSE, 3, 3, 139.7350, 35.6814)`,
+		`INSERT INTO cache_city (pref_code, lg_code, pref, county, city, ward, normalized_address, lon, lat)
+		 VALUES (13, '131016', '東京都', NULL, '千代田区', NULL, '1000代田区', 139.7536, 35.6940)`,
 		// Block-only row, then rows with rsdt_num and rsdt_num2, each slightly
 		// farther from the fixture point so distance ordering is deterministic.
 		`INSERT INTO cache_rsdtdsp

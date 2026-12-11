@@ -86,7 +86,7 @@ func searchCore(ctx context.Context, repo levenshteinQuerier, p SearchParams) (r
 		return nil, nil, err
 	}
 
-	// Every machiaza query needs a region filter: without one editdist3 runs
+	// Every machiaza query needs a region filter: without one the distance is computed
 	// over every machiaza in the country, seconds of CPU for a guess spanning
 	// all of Japan. An address carrying no code is scoped by the cities its
 	// city name is closest to, and one naming no city at all is not searched.

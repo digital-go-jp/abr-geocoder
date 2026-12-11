@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
@@ -179,6 +180,9 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	}, nil
 }
 
+// editDistance is the distance from an address given as a parameter to the normalized_address of the row.
+const editDistance = duckdb.EditDistanceFunc + "(?, normalized_address)"
+
 // The Levenshtein search fetches max(Limit*sqlLimitMultiplier, minSQLLimit) candidates.
 const (
 	sqlLimitMultiplier = 10
@@ -186,13 +190,16 @@ const (
 	minSQLLimit = 10
 )
 
-// FindBasicByLevenshtein searches cache_machiaza using editdist3 for fuzzy matching.
+// FindBasicByLevenshtein returns the cache_machiaza rows
+// within util.MaxEditDistance of p.SearchAddr by util.EditDistance, nearest first.
 func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([]BasicResult, error) {
 	maxEditDist := util.MaxEditDistance(len(p.SearchAddr))
 
+	// editdist3 counts every character as 1, so it is a cheap lower bound of the distance.
+	// CASE makes DuckDB call the Go function only for the rows that pass the bound.
 	query := "SELECT " + basicColumns + " FROM cache_machiaza" +
-		" WHERE editdist3(?, normalized_address) <= ?"
-	args := []any{p.SearchAddr, maxEditDist}
+		" WHERE CASE WHEN editdist3(?, normalized_address) <= ? THEN " + editDistance + " <= ? ELSE false END"
+	args := []any{p.SearchAddr, maxEditDist, p.SearchAddr, maxEditDist}
 
 	if p.MachiazaID != "" && p.LgCode != "" {
 		if p.MachiazaID == model.UnknownMachiazaID {
@@ -227,7 +234,7 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 	}
 
 	sqlLimit := max(p.Limit*sqlLimitMultiplier, minSQLLimit)
-	query += " ORDER BY editdist3(?, normalized_address) ASC, normalized_address ASC, lg_code, machiaza_id, rsdt_addr_flg LIMIT ?"
+	query += " ORDER BY " + editDistance + " ASC, normalized_address ASC, lg_code, machiaza_id, rsdt_addr_flg LIMIT ?"
 	args = append(args, p.SearchAddr, sqlLimit)
 
 	results, err := queryRows(ctx, r.db, query, args, sqlLimit, scanBasicResultRow)

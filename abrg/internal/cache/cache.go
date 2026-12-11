@@ -135,6 +135,10 @@ func newDuckDBCache(ctx context.Context, cachePath string, cfg config.CacheConfi
 		return nil, fmt.Errorf("failed to build city boundary matcher: %w", err)
 	}
 
+	if err := cache.buildChiwariOazas(ctx); err != nil {
+		return nil, fmt.Errorf("failed to build chiwari oazas: %w", err)
+	}
+
 	success = true
 	return cache, nil
 }
@@ -282,6 +286,7 @@ type Lookups struct {
 	CityWards       map[string][]string          // Maps a prefecture and city to its wards joined to the city (e.g., "熊本県熊本市" -> [熊本市中央区, ...])
 	CityBoundary    *util.CityBoundary           // Longest-prefix city-boundary matcher over all city names
 	CountyCities    map[string]map[string]string // Maps a prefecture and a town or village in a county to the county (e.g., "宮城県" -> "涌谷町" -> "遠田郡"), the town keyed by transform.NameKey
+	ChiwariOazas    map[string][]ChiwariOaza     // Maps the lg_code of a city to its oaza whose koaza are numbered 地割
 }
 
 // Lookups returns the in-memory lookups.
@@ -322,6 +327,48 @@ func (c *DuckDBCache) buildCityBoundary(ctx context.Context) error {
 	}
 
 	c.lookups.CityBoundary = util.NewCityBoundary(cityStrings)
+	return nil
+}
+
+// ChiwariOaza is an oaza whose koaza are numbered 地割.
+type ChiwariOaza struct {
+	// Name is the oaza as transform.TextForDB writes it.
+	Name string
+	// WithDai reports whether the koaza are written with 第, as in 第２３地割 and not ２地割.
+	WithDai bool
+}
+
+// buildChiwariOazas loads the oaza of 岩手県 whose koaza are numbered 地割.
+// ABR records such koaza in no other prefecture.
+// An oaza that has them both with and without 第 is listed once for each.
+func (c *DuckDBCache) buildChiwariOazas(ctx context.Context) error {
+	query := `
+		SELECT DISTINCT lg_code, oaza_cho, koaza LIKE '第%'
+		FROM cache_machiaza
+		WHERE lg_code LIKE '03%' AND oaza_cho IS NOT NULL AND regexp_matches(koaza, '^第?[０-９]+地割$')
+	`
+
+	rows, err := c.db.QueryContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("failed to query chiwari oazas: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	oazas := make(map[string][]ChiwariOaza)
+	for rows.Next() {
+		var lgCode, oaza string
+		var withDai bool
+		if err := rows.Scan(&lgCode, &oaza, &withDai); err != nil {
+			return fmt.Errorf("failed to scan chiwari oaza row: %w", err)
+		}
+		name, _ := transform.TextForDB(oaza)
+		oazas[lgCode] = append(oazas[lgCode], ChiwariOaza{Name: name, WithDai: withDai})
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	c.lookups.ChiwariOazas = oazas
 	return nil
 }
 

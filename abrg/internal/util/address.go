@@ -32,9 +32,9 @@ func extractTrailingBytes(s string, match func(byte) bool) string {
 	return s[i+1:]
 }
 
-// MaxEditDistance computes the maximum edit distance threshold for fuzzy matching.
-// Used by both machiaza (repository) and city (normalize) Levenshtein searches.
-// DuckDB's editdist3 operates on bytes, so byteLen should be len(string), not len([]rune).
+// MaxEditDistance returns the largest edit distance the fuzzy search accepts
+// for an address of byteLen bytes.
+// The distance is EditDistance, where a kanji or kana counts three.
 func MaxEditDistance(byteLen int) int {
 	return max(byteLen/3, 3)
 }

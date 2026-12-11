@@ -9,6 +9,7 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/repository"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/util"
 )
 
@@ -89,9 +90,8 @@ func extractCityUnmatched(matchedAddr, pref, searchAddr, normalizedAddr string, 
 		// matchedAddr = "大阪府大阪市天王寺区", pref = "大阪府"
 		unmatchedAddr = after
 	} else if cityEnd < len(searchAddr) {
-		// Fallback: use the remaining searchAddr after city
-		// Remove colon separator if present (e.g., "東:16-48" → "東16-48")
-		unmatchedAddr = strings.ReplaceAll(searchAddr[cityEnd:], ":", "")
+		// The city is written in another form than ABR records, as in 竜ヶ崎市 for 龍ケ崎市.
+		unmatchedAddr = writtenRemainder(addressPart, searchAddr[cityEnd:])
 	}
 
 	var unmatchedParts []string
@@ -100,6 +100,26 @@ func extractCityUnmatched(matchedAddr, pref, searchAddr, normalizedAddr string, 
 	}
 	unmatchedParts = append(unmatchedParts, buildingParts...)
 	return unmatchedParts
+}
+
+// writtenRemainder returns the longest end of addressPart that the search form writes as searchTail.
+// The search form drops what the address writes, such as 字, and unmatched_address keeps it.
+// It returns searchTail without its number separator when no end of addressPart gives searchTail.
+func writtenRemainder(addressPart, searchTail string) string {
+	want := strings.ReplaceAll(searchTail, ":", "")
+	for i := range addressPart {
+		if searchForm(addressPart[i:]) == want {
+			return addressPart[i:]
+		}
+	}
+	return want
+}
+
+// searchForm returns s as the search writes it, without the separator before its number.
+func searchForm(s string) string {
+	s, _ = transform.StandardizeSpecialChars(s)
+	s, _ = transform.TextForBasicNormalized(s)
+	return strings.ReplaceAll(s, ":", "")
 }
 
 // queryCityRecord queries cache_city for a city-level match.
