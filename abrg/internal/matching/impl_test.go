@@ -181,7 +181,8 @@ func TestConvertColonToChome(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := convertColonToChome(parseSearchAddr(tt.searchAddr)).String(); got != tt.expected {
+			converted, _ := convertColonToChome(parseSearchAddr(tt.searchAddr))
+			if got := converted.String(); got != tt.expected {
 				t.Errorf("convertColonToChome(%q) = %q, want %q", tt.searchAddr, got, tt.expected)
 			}
 		})
@@ -347,7 +348,7 @@ func TestMatchRejectsInvalidAddress(t *testing.T) {
 		wantErr error
 	}{
 		{name: "comment only", address: "// memo", wantErr: normalize.ErrEmptyAddress},
-		{name: "too long", address: strings.Repeat("あ", normalize.MaxAddressLength+1), wantErr: normalize.ErrAddressTooLong},
+		{name: "too long", address: strings.Repeat("あ", normalize.DefaultMaxAddressLength+1), wantErr: normalize.ErrAddressTooLong},
 	}
 
 	for _, tt := range tests {

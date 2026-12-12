@@ -183,6 +183,15 @@ func TestExtractUnmatchedWithColonAt(t *testing.T) {
 			want:             "渡辺3",
 		},
 		{
+			name:             "only the name up to a second at is prepended",
+			originalAddr:     "大阪府大阪市中央区久太郎町4丁目渡辺別館3",
+			standardizedPart: "大阪府大阪市中央区久太郎町4丁目渡辺別館3",
+			matchedAddr:      "大阪府大阪市中央区久太郎町4丁目",
+			beforeColon:      "大阪市中央区久太郎町4@渡辺@別館",
+			afterColon:       "3",
+			want:             "渡辺3",
+		},
+		{
 			name:             "name after at already in matched is dropped",
 			originalAddr:     "大分県佐伯市京町8丁目横町63",
 			standardizedPart: "大分県佐伯市京町8丁目横町63",
@@ -341,6 +350,18 @@ func TestExtractUnmatchedPrefixFromBeforeColon(t *testing.T) {
 			want:        "長波須ハ丙",
 		},
 		{
+			name:        "town matched in another kana size",
+			beforeColon: "坂井市丸岡町8ッ口第2号",
+			matchedAddr: "福井県坂井市丸岡町八ツ口",
+			want:        "第2号",
+		},
+		{
+			name:        "small kana of the unmatched part kept",
+			beforeColon: "坂井市丸岡町8ツ口3ッ屋",
+			matchedAddr: "福井県坂井市丸岡町八ッ口",
+			want:        "3ッ屋",
+		},
+		{
 			name:        "exact match yields empty",
 			beforeColon: "嬉野市嬉野町下野",
 			matchedAddr: "佐賀県嬉野市嬉野町大字下野",
@@ -402,8 +423,8 @@ func TestStripAzaMarker(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if got := stripAzaMarker(tt.s); got != tt.want {
-			t.Errorf("stripAzaMarker(%q) = %q, want %q", tt.s, got, tt.want)
+		if got := StripAzaMarker(tt.s); got != tt.want {
+			t.Errorf("StripAzaMarker(%q) = %q, want %q", tt.s, got, tt.want)
 		}
 	}
 }

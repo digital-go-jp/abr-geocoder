@@ -10,11 +10,12 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrdb/internal/infra/db"
 )
 
-// VerifyTableColumns checks that every table in required exists in the public
-// schema with all of its required columns. The import config is resolved from
-// the running binary while the tables come from `abrdb init`, which may have
-// run with a different config; a mismatch must stop the import before data
-// flows into drifted tables.
+// VerifyTableColumns checks that every table in required exists
+// in the public schema with all of its required columns.
+// The import config is resolved from the running binary
+// while the tables come from `abrdb init`,
+// which may have run with a different config.
+// A mismatch must stop the import before data flows into drifted tables.
 func VerifyTableColumns(ctx context.Context, executor *db.QueryExecutor, required map[string][]string) error {
 	tables := slices.Sorted(maps.Keys(required))
 	rows, err := executor.Query(ctx, `

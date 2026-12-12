@@ -24,13 +24,15 @@ import (
 //	"神田佐久間町2@:1 永島ビル9階" -> Base="神田佐久間町", Chome="2", HasChome=true, Numbers=["1"], Building="永島ビル9階"
 //	"上尾市1@南:15-15"           -> Base="上尾市", Chome="1", HasChome=true, AfterChome="南", Numbers=["15","15"]
 type parsedAddress struct {
-	Base          string   // Town/city part (e.g., "港区虎ノ門")
-	Chome         string   // Chome number if detected via "@" marker (e.g., "1")
-	HasChome      bool     // Whether chome was detected via "@" marker
-	AfterChome    string   // Text between "@" and ":" when oaza name continues after 丁目 (e.g., "南" in "壱丁目南")
-	Numbers       []string // Number parts after colon (e.g., ["6", "5"])
-	LeadingHyphen bool     // Whether numbers had a leading hyphen (e.g., ":-1" → Numbers=["1"], LeadingHyphen=true)
-	Building      string   // Building name (part after space in number section)
+	Base     string // Town/city part (e.g., "港区虎ノ門")
+	Chome    string // Chome number if detected via "@" marker (e.g., "1")
+	HasChome bool   // Whether chome was detected via "@" marker
+	// ChomeFromNumber is true when Chome is the first number of an address that writes no chome ("舞浜2-11").
+	ChomeFromNumber bool
+	AfterChome      string   // Text between "@" and ":" when oaza name continues after 丁目 (e.g., "南" in "壱丁目南")
+	Numbers         []string // Number parts after colon (e.g., ["6", "5"])
+	LeadingHyphen   bool     // Whether numbers had a leading hyphen (e.g., ":-1" → Numbers=["1"], LeadingHyphen=true)
+	Building        string   // Building name (part after space in number section)
 }
 
 func parseSearchAddr(searchAddr string) parsedAddress {

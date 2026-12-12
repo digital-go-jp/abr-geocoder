@@ -35,10 +35,14 @@ var (
 	banGoWithRoomNum = regexp.MustCompile(`(\d+)番(\d+(?:-\d+)*)号(\d)`)
 	// banNo handles: N番の/ノM -> N-M
 	banNo = regexp.MustCompile(`(\d+)番[のノ](\d+)`)
+	// banNoBuilding handles: N番の/ノM+building -> N-M building
+	banNoBuilding = regexp.MustCompile(`(\d+)番[のノ](\d+)(` + buildingStart + `)`)
 	// banNoGo handles: N番MのO号 -> N-M-O
 	banNoGo = regexp.MustCompile(`(\d+)番(\d+)[のノ](\d+)号`)
 	// banTou handles: N番M棟 -> N M棟
 	banTou = regexp.MustCompile(`(\d+)番(\d+)棟`)
+	// banWithHyphenBuilding handles: N番M-P[building] -> N-M-P [building].
+	banWithHyphenBuilding = regexp.MustCompile(`(\d+)番(\d+)((?:-\d+)+)(` + buildingStart + `)`)
 	// banWithHyphenNumeric handles: N番M-[numeric] -> N-M-[numeric]
 	banWithHyphenNumeric = regexp.MustCompile(`(\d+)番(\d+)(-\d+)`)
 	// banWithHyphenAlphanumeric handles: N番M-[alphanumeric] -> N-M -[alphanumeric]
@@ -70,6 +74,8 @@ var (
 	banchiGo = regexp.MustCompile(`(\d+)番地(\d+)号`)
 	// banchiNo handles: N番地の/ノM -> N-M
 	banchiNo = regexp.MustCompile(`(\d+)番地[のノ](\d+)`)
+	// banchiNoBuilding handles: N番地の/ノM+building -> N-M building
+	banchiNoBuilding = regexp.MustCompile(`(\d+)番地[のノ](\d+)(` + buildingStart + `)`)
 	// banchiNoGo handles: N番地の/ノM号 -> N-M
 	banchiNoGo = regexp.MustCompile(`(\d+)番地[のノ](\d+)号`)
 	// banchiHyphenGo handles: N番地-M号 -> N-M
@@ -78,10 +84,12 @@ var (
 	banchiHyphen = regexp.MustCompile(`(\d+)番地-(\d+)`)
 	// banchiWithHyphenNumeric handles: N番地M-P -> N-M-P
 	banchiWithHyphenNumeric = regexp.MustCompile(`(\d+)番地(\d+)(-\d+)`)
-	// banchiEnd handles: N番地M (at end) -> N-M
-	banchiEnd = regexp.MustCompile(`(\d+)番地(\d+)$`)
-	// banchiBuilding handles: N番地M+building -> N-M building
-	banchiBuilding = regexp.MustCompile(`(\d+)番地(\d+)([^\d\s-])`)
+	// banchiEnd handles: N番地M at the end, or before the space that sets
+	// off a floor or room (9番地15 -1F) -> N-M
+	banchiEnd = regexp.MustCompile(`(\d+)番地(\d+)( |$)`)
+	// banchiBuilding handles: N番地M+building -> N-M building. A hyphen
+	// before the building stays with it (11番地2-ビル -> 11-2 -ビル).
+	banchiBuilding = regexp.MustCompile(`(\d+)番地(\d+)([^\d\s])`)
 	// banchiSakiNotEnd handles: N番地先+text -> N番地先 text
 	banchiSakiNotEnd = regexp.MustCompile(`(\d+番地先)([^\s])`)
 	// banchiSingleEnd handles: N番地 (at end) -> N
@@ -96,10 +104,19 @@ var (
 	banchiBranchEnd = regexp.MustCompile(`(\d+)番地([` + branchChars + `])$`)
 )
 
+// buildingStart matches the first character of a building name after a number.
+// It is a non-ASCII character other than a unit marker,
+// so 9室, 9A室 and 9番館 stay with the number they belong to.
+const buildingStart = `[^\x00-\x7F室号階棟番館]`
+
 // branchChars are the characters ABR writes a parcel branch number in: the
 // iroha, which an address spells in either kana at this point in the pipeline,
 // and the 十干十二支 that stand in the same position.
 const branchChars = `ぁ-んァ-ヶ甲乙丙丁戊己庚辛壬癸子丑寅卯夘辰巳午未申酉戌亥`
+
+// japaneseChars is the character class of the kana and kanji that may follow a number,
+// as an address suffix (丁目, 番) or as the start of a building name.
+const japaneseChars = `ァ-ヶぁ-ん一-龯`
 
 // -----------------------------------------------------------------------------
 // Bancho (番町) patterns - town names ending with 番町
@@ -158,7 +175,9 @@ var (
 	// trailingGo handles: N-M...N号 (trailing 号)
 	trailingGo = regexp.MustCompile(`(\d+-\d+(?:-\d+)*\d+)号$`)
 	// numberBeforeJapanese handles: digit+Japanese-char
-	numberBeforeJapanese = regexp.MustCompile(`(\d)([ァ-ヶぁ-ん一-龯])`)
+	numberBeforeJapanese = regexp.MustCompile(`(\d)([` + japaneseChars + `])`)
+	// lotBeforeJapanese handles: a number at the start, with or without a hyphen before it, that runs into a Japanese-char
+	lotBeforeJapanese = regexp.MustCompile(`^-?\d+[` + japaneseChars + `]`)
 )
 
 // -----------------------------------------------------------------------------
@@ -283,8 +302,8 @@ var roomFloorRules = []ReplaceRule{
 	{floorNumber, "${1} -${2}"},
 }
 
-// illegalBanchiRules handle incorrect 番地 formats; only the first matching
-// rule applies, and it stops further processing.
+// illegalBanchiRules handle incorrect 番地 formats.
+// Only the first matching rule applies, and it stops further processing.
 var illegalBanchiRules = []ReplaceRule{
 	{banchiGoTou, "${1} ${2}号棟"}, // N番地M号棟 → N M号棟
 	{banchiTou, "${1} ${2}棟"},    // N番地M棟 → N M棟 (e.g., 1番地1棟301号 → 1 1棟301号)
@@ -294,6 +313,7 @@ var illegalBanchiRules = []ReplaceRule{
 // banchiRules convert 番地 lot numbers to hyphens.
 var banchiRules = []ReplaceRule{
 	{banchiNoGo, "${1}-${2}"},                  // N番地の/ノM号 → N-M
+	{banchiNoBuilding, "${1}-${2} ${3}"},       // N番地の/ノM+建物名 → N-M 建物名
 	{banchiNo, "${1}-${2}"},                    // N番地の/ノM → N-M
 	{banchiBranchWithNo, "${1}-${2}${3}"},      // N番地の/ノX（枝番1文字） → N-X
 	{banchiBranchEnd, "${1}-${2}"},             // N番地X（枝番1文字・末尾） → N-X
@@ -301,7 +321,7 @@ var banchiRules = []ReplaceRule{
 	{banchiHyphen, "${1}-${2}"},                // N番地-M → N-M (号なし)
 	{banchiWithHyphenNumeric, "${1}-${2}${3}"}, // N番地M-P → N-M-P
 	{banchiBuilding, "${1}-${2} ${3}"},         // N番地M+建物名 → N-M 建物名
-	{banchiEnd, "${1}-${2}"},                   // N番地M (末尾) → N-M
+	{banchiEnd, "${1}-${2}${3}"},               // N番地M (末尾・空白の前) → N-M
 	{banchiSakiNotEnd, "${1} ${2}"},            // N番地先+後続文字 → N番地先 後続文字 (add space for building separation)
 	{banchiSingleEnd, "${1}"},                  // N番地（末尾） → N
 	{banchiSingleNotEnd, "${1} ${2}"},          // N番地（末尾ではない） → N 後続文字
@@ -351,7 +371,7 @@ func AddressNumbersToHyphen(s string) (string, bool) {
 	// N番M with a 号 or 棟 suffix is handled by the dedicated rules below, so
 	// the plain N番M rules must not fire. Decided on the untouched input,
 	// before any phase can rewrite the suffix away.
-	plainBan := !hasBanGoPattern(s) && !hasBanTouPattern(s)
+	plainBan := !hasBanNumberSuffix(s, "号") && !hasBanNumberSuffix(s, "棟")
 
 	// Phase 1: Preprocess room/floor patterns
 	if strings.Contains(s, "室") || strings.Contains(s, "F") || strings.Contains(s, "階") {
@@ -415,12 +435,6 @@ func replaceBanGoEnd(s string) string {
 		return s
 	}
 
-	// Find start of first number (before 番)
-	numStart := banIdx - 1
-	for numStart > 0 && char.IsASCIIDigit(s[numStart-1]) {
-		numStart--
-	}
-
 	// Get the part between 番 and 号
 	goIdx := len(s) - len("号")
 	between := s[banIdx+len("番") : goIdx]
@@ -435,8 +449,7 @@ func replaceBanGoEnd(s string) string {
 		}
 	}
 
-	// Build result: prefix + firstNum + "-" + between
-	return s[:numStart] + s[numStart:banIdx] + "-" + between
+	return s[:banIdx] + "-" + between
 }
 
 // processBanGai splits a N番街 sequence from a following building name, or
@@ -452,8 +465,9 @@ func processBanGai(s string) string {
 	return s
 }
 
-// processBan converts 番 forms. plainBan enables the rules for N番M without a
-// 号 or 棟 suffix; see AddressNumbersToHyphen for how it is decided.
+// processBan converts 番 forms.
+// plainBan enables the rules for N番M without a 号 or 棟 suffix.
+// See AddressNumbersToHyphen for how it is decided.
 func processBan(s string, plainBan bool) string {
 	// N番街, N番先 patterns - must come first (番屋敷, 番戸, 番館 are kept as-is by banBuilding exclusion)
 	if strings.Contains(s, "番街") {
@@ -476,6 +490,7 @@ func processBan(s string, plainBan bool) string {
 
 	// N番の/ノN patterns
 	if strings.Contains(s, "番の") || strings.Contains(s, "番ノ") {
+		s = banNoBuilding.ReplaceAllString(s, "${1}-${2} ${3}")
 		s = banNo.ReplaceAllString(s, "${1}-${2}")
 	}
 
@@ -487,6 +502,7 @@ func processBan(s string, plainBan bool) string {
 
 	if plainBan {
 		if strings.Contains(s, "-") {
+			s = banWithHyphenBuilding.ReplaceAllString(s, "${1}-${2}${3} ${4}")
 			s = banWithHyphenNumeric.ReplaceAllString(s, "${1}-${2}${3}")
 			s = banWithHyphenAlphanumeric.ReplaceAllString(s, "${1}-${2} ${3}")
 		}
@@ -546,59 +562,40 @@ var noAfterDigitRules = []ReplaceRule{
 	{digitNoDigitEnd, "${1}-${3}${4}"},   // Nの/ノM at end → N-M
 }
 
-// hasBanGoPattern checks for pattern "数字+番+数字(ハイフン数字)*+号" without regex.
-func hasBanGoPattern(s string) bool {
-	// Quick check: must contain 号
-	idx := strings.Index(s, "号")
+// hasBanNumberSuffix reports whether s holds "digit + 番 + digit groups + suffix",
+// such as 7番14号 or 7番14棟. Only digit groups may sit between 番 and the
+// suffix, so that a building name ending in the suffix (7番14コーポ303号,
+// 7番14コーポ3棟) is not taken for the pattern.
+func hasBanNumberSuffix(s, suffix string) bool {
+	idx := strings.Index(s, suffix)
 	if idx < 1 {
 		return false
 	}
 
-	// Find 番 before 号
 	banIdx := strings.LastIndex(s[:idx], "番")
 	if banIdx < 1 {
 		return false
 	}
 
-	// Check for digit before 番
 	lastRune, _ := utf8.DecodeLastRuneInString(s[:banIdx])
 	if !char.IsASCIIDigit(lastRune) {
 		return false
 	}
 
-	// Check for digit after 番 (between 番 and 号)
-	// The part between 番 and 号 should be digit(s) optionally followed by -digit(s)
-	between := s[banIdx+len("番") : idx]
-	if len(between) == 0 {
-		return false
-	}
-	// First char must be digit
-	return char.IsASCIIDigit(between[0])
+	return isDigitGroups(s[banIdx+len("番") : idx])
 }
 
-// hasBanTouPattern checks for pattern "数字+番+数字+棟" without regex.
-func hasBanTouPattern(s string) bool {
-	// Quick check: must contain 棟
-	idx := strings.Index(s, "棟")
-	if idx < 1 {
+// isDigitGroups reports whether s is ASCII digit runs joined by single hyphens, such as "14" or "2-3-4".
+func isDigitGroups(s string) bool {
+	if s == "" {
 		return false
 	}
-
-	// Check for digit before 棟
-	lastRune, _ := utf8.DecodeLastRuneInString(s[:idx])
-	if !char.IsASCIIDigit(lastRune) {
-		return false
+	for group := range strings.SplitSeq(s, "-") {
+		if group == "" || strings.TrimFunc(group, char.IsASCIIDigit) != "" {
+			return false
+		}
 	}
-
-	// Find 番 before 棟
-	banIdx := strings.LastIndex(s[:idx], "番")
-	if banIdx < 1 {
-		return false
-	}
-
-	// Check for digit before 番
-	lastRuneBefore, _ := utf8.DecodeLastRuneInString(s[:banIdx])
-	return char.IsASCIIDigit(lastRuneBefore)
+	return true
 }
 
 // goAndPostfixRules run after the main conversion passes.
@@ -641,28 +638,40 @@ func addSpaceAfterFirstArabicNumber(s string) (string, bool) {
 
 // addSpaceAfterNumberBeforeJapanese adds a space after a number when it's
 // followed by Japanese text, unless the text continues the same address token
-// (see sameAddressToken). The scan stops at the first kept token.
+// (see SameAddressToken). The scan stops at the first kept token.
+// It starts after a leading 丁目 when a lot number follows the 丁目 and runs into Japanese text,
+// so a chome written in arabic numerals gives the same result as one written in kanji
+// (3丁目235エクセル becomes 3丁目235 エクセル).
 func addSpaceAfterNumberBeforeJapanese(s string) (string, bool) {
 	original := s
 
+	from := 0
+	if matches := numberBeforeJapanese.FindStringSubmatchIndex(s); matches != nil && strings.HasPrefix(s[matches[3]:], "丁目") {
+		lotStart := matches[3] + len("丁目")
+		if lotBeforeJapanese.MatchString(s[lotStart:]) {
+			from = lotStart
+		}
+	}
+
 	for {
-		matches := numberBeforeJapanese.FindStringSubmatchIndex(s)
+		matches := numberBeforeJapanese.FindStringSubmatchIndex(s[from:])
 		if matches == nil {
 			break
 		}
-		if sameAddressToken(s[matches[4]:]) {
+		numberEnd := from + matches[3]
+		if SameAddressToken(s[numberEnd:]) {
 			break
 		}
 		// Add space between number and Japanese text
-		s = s[:matches[3]] + " " + s[matches[3]:]
+		s = s[:numberEnd] + " " + s[numberEnd:]
 	}
 
 	return s, s != original
 }
 
-// sameAddressToken reports whether the Japanese text right after a number
-// continues the same address token, so no space is inserted before it.
-func sameAddressToken(after string) bool {
+// SameAddressToken reports whether the Japanese text right after a number continues the same address token (3丁目, 5番地, 2階).
+// Such a number is not split from the text.
+func SameAddressToken(after string) bool {
 	return startsWithAddressComponent(after) || isNoParticleBlock(after) || isKanjiDigitChome(after)
 }
 

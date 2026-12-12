@@ -49,12 +49,14 @@ func NormalizeBasicNormalized(s string) (string, model.NormalizeCategory) {
 }
 
 // applyAddressFormatting applies address number formatting based on the detected address type.
-// It tries AddressNumbersToHyphen first; if that doesn't apply, it falls back
-// to increasingly lenient space-insertion steps depending on the address type.
+// It tries AddressNumbersToHyphen first.
+// If that doesn't apply, it falls back to increasingly lenient
+// space-insertion steps depending on the address type.
 func applyAddressFormatting(s string, addressType model.NormalizeCategory) string {
 	switch addressType {
 	case model.NormalizeCategoryUndetermined, model.NormalizeCategoryUnknown:
-		// Try AddressNumbersToHyphen first; if it changes the input, use that result.
+		// Try AddressNumbersToHyphen first.
+		// If it changes the input, use that result.
 		if result, changed := AddressNumbersToHyphen(s); changed {
 			return result
 		}

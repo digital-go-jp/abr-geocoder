@@ -8,11 +8,14 @@ import (
 	"testing"
 )
 
-// abrgRequiredColumns lists, per PostgreSQL table, the columns that abrg's
-// cache build references in abrg/internal/cache/sql.go. That SQL hardcodes
-// these names, so a table or column disappearing from the abrdb import config
-// silently breaks `abrg cache build`. This is the abrdb half of the schema
-// contract between the two modules; keep it in sync with abrg's cache SQL.
+// abrgRequiredColumns lists, per PostgreSQL table,
+// the columns that abrg's cache build references
+// in abrg/internal/cache/sql.go.
+// That SQL hardcodes these names,
+// so a table or column disappearing from the abrdb import config
+// silently breaks `abrg cache build`.
+// This is the abrdb half of the schema contract between the two modules.
+// Keep it in sync with abrg's cache SQL.
 var abrgRequiredColumns = map[string][]string{
 	"mt_pref_unified": {"lg_code", "pref", "rep_lon", "rep_lat"},
 	"mt_city_unified": {"lg_code", "county", "city", "ward", "rep_lon", "rep_lat"},
@@ -29,9 +32,10 @@ var abrgRequiredColumns = map[string][]string{
 	"mt_parcel_unified": {"lg_code", "machiaza_id", "prc_id", "prc_num1", "prc_num2", "prc_num3", "rep_lon", "rep_lat"},
 }
 
-// abrgCacheSQLPath locates abrg's cache build SQL inside the repository
-// checkout. The contract test requires it; a missing file is a failure, not a
-// skip, because the whole point is keeping both modules in sync.
+// abrgCacheSQLPath locates abrg's cache build SQL inside the repository checkout.
+// The contract test requires it.
+// A missing file is a failure, not a skip,
+// because the whole point is keeping both modules in sync.
 const abrgCacheSQLPath = "../../../abrg/internal/cache/sql.go"
 
 var (
@@ -47,11 +51,12 @@ var sqlKeywords = map[string]bool{
 	"INNER": true, "LEFT": true, "JOIN": true, "SELECT": true, "LIMIT": true,
 }
 
-// abrgCacheSQLColumns extracts, per pg.public.mt_* table, the alias-qualified
-// column names referenced by abrg's cache build SQL. Unqualified references
-// (single-table statements without an alias) are not attributed; every such
-// statement in sql.go only repeats columns that are also alias-qualified
-// elsewhere.
+// abrgCacheSQLColumns extracts, per pg.public.mt_* table,
+// the alias-qualified column names referenced by abrg's cache build SQL.
+// Unqualified references (single-table statements without an alias)
+// are not attributed.
+// Every such statement in sql.go only repeats columns
+// that are also alias-qualified elsewhere.
 func abrgCacheSQLColumns(t *testing.T) map[string]map[string]bool {
 	t.Helper()
 	data, err := os.ReadFile(abrgCacheSQLPath)

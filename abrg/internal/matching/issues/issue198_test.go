@@ -17,7 +17,7 @@ import (
 // 「番」は地名の一部として正しく保持されるべき
 func TestIssue198(t *testing.T) {
 	runNormalizeTests(t, []normalizeTestCase{
-		// status_flg=0 のためコメントアウト (lg_code=331031, machiaza_id=0000168)
+		// Disabled: the current ABR mt_town has no such machiaza (lg_code=331031, machiaza_id=0000168).
 		// {
 		// 	name: "issue198-1a [岡山市東区四番屋]",
 		// 	query: model.MatchQuery{
@@ -36,7 +36,7 @@ func TestIssue198(t *testing.T) {
 		// 		FieldKoaza: "四番屋",
 		// 	},
 		// },
-		// status_flg=0 のためコメントアウト (lg_code=331040, machiaza_id=0000103)
+		// Disabled: the current ABR mt_town has no such machiaza (lg_code=331040, machiaza_id=0000103).
 		// {
 		// 	name: "issue198-1b [岡山市南区一番開墾]",
 		// 	query: model.MatchQuery{
@@ -187,7 +187,7 @@ func TestIssue198(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
-			wantMatchedAddress:   "三重県名張市美旗町中1番",
+			wantMatchedAddress:   "三重県名張市美旗町中１番",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "三重県",
@@ -196,7 +196,7 @@ func TestIssue198(t *testing.T) {
 				FieldWard:         nil,
 				FieldMachiazaDist: nil,
 				FieldKyotoSt:      nil,
-				FieldOazaCho:      "美旗町中1番",
+				FieldOazaCho:      "美旗町中１番",
 				FieldChome:        nil,
 				FieldKoaza:        nil,
 				FieldBlkNum:       nil,
@@ -217,7 +217,7 @@ func TestIssue198(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiaza,
-			wantMatchedAddress:   "三重県名張市美旗町中2番",
+			wantMatchedAddress:   "三重県名張市美旗町中２番",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "三重県",
@@ -226,7 +226,7 @@ func TestIssue198(t *testing.T) {
 				FieldWard:         nil,
 				FieldMachiazaDist: nil,
 				FieldKyotoSt:      nil,
-				FieldOazaCho:      "美旗町中2番",
+				FieldOazaCho:      "美旗町中２番",
 				FieldChome:        nil,
 				FieldKoaza:        nil,
 				FieldBlkNum:       nil,

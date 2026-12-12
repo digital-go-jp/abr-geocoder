@@ -219,8 +219,9 @@ func TestAddColon(t *testing.T) {
 			changed:  true,
 		},
 		{
-			// A katakana can end a town name (長ガ) or be the prefix of a parcel
-			// number (セ16); either way the boundary belongs after it.
+			// A katakana can end a town name (長ガ)
+			// or be the prefix of a parcel number (セ16).
+			// Either way the boundary belongs after it.
 			name:     "katakana before the number",
 			input:    "多気郡大台町長ガ1317",
 			expected: "多気郡大台町長ガ:1317",
@@ -230,6 +231,20 @@ func TestAddColon(t *testing.T) {
 			name:     "katakana before the number with a branch",
 			input:    "成田市松子セ16-2",
 			expected: "成田市松子セ:16-2",
+			changed:  true,
+		},
+		{
+			// さんどまき reaches AddColon as サンドマキ.
+			name:     "kana town name before the number",
+			input:    "富士市サンドマキ158",
+			expected: "富士市サンドマキ:158",
+			changed:  true,
+		},
+		{
+			// ヒ is the koaza and ヱ the prefix of its parcel number.
+			name:     "katakana koaza and parcel prefix before the number",
+			input:    "羽咋市柳田町ヒヱ145-1",
+			expected: "羽咋市柳田町ヒヱ:145-1",
 			changed:  true,
 		},
 		{

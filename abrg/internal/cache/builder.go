@@ -97,11 +97,6 @@ func initSchema(ctx context.Context, conn *sql.DB) error {
 	if _, err := conn.ExecContext(ctx, sqlText); err != nil {
 		return fmt.Errorf("failed to execute init schema: %w", err)
 	}
-	// Category tables are not in the YAML schema. Drop any left by a previous
-	// build; buildCacheTables recreates those the configured category needs.
-	if _, err := conn.ExecContext(ctx, dropCategoryTablesSQL); err != nil {
-		return fmt.Errorf("failed to drop stale category tables: %w", err)
-	}
 	return nil
 }
 
@@ -147,6 +142,12 @@ func loadFromPostgres(ctx context.Context, conn *sql.DB, phaseSec map[string]flo
 		return fmt.Errorf("failed to load postgres extension: %w", err)
 	}
 	phaseSec["pg_extension"] = time.Since(pgExtStart).Seconds()
+
+	// The extension would otherwise send a whole join to PostgreSQL, which runs it far slower than DuckDB.
+	// The setting applies to databases attached after it.
+	if _, err := conn.ExecContext(ctx, "SET GLOBAL pg_enable_remote_pushdown = false"); err != nil {
+		return fmt.Errorf("failed to disable remote pushdown: %w", err)
+	}
 
 	dbCfg := db.LoadDBConfigFromEnv()
 	secretSQL := db.BuildPostgresSecretSQL(dbCfg, "pg_secret")

@@ -3,6 +3,7 @@ package normalize
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
@@ -22,6 +23,12 @@ var (
 
 	// Ambiguous pattern - N-N format cannot determine type
 	patternArabicDash = regexp.MustCompile(`\d+-\d+`)
+
+	// Number written before 番
+	patternNumberBan = regexp.MustCompile(`(\d+)番`)
+
+	// Number followed by a hyphen
+	patternNumberHyphen = regexp.MustCompile(`\d-`)
 )
 
 // detectAddressType detects address type from address string.
@@ -60,4 +67,28 @@ func detectAddressType(address string) model.NormalizeCategory {
 	}
 
 	return model.NormalizeCategoryUnknown
+}
+
+// NumberBeforeBan returns the number address writes directly before 番 or 番地 ("2" in 湊新田2番9号).
+// It returns "" when the address writes none,
+// or when numbers joined by a hyphen stand in front of it (2-3番5号, 2-9サンハイツ2番棟).
+// 番 that opens a name (3番町, 2番丁, 5番館) does not count.
+// address is the output of BasicNormalize.
+func NumberBeforeBan(address string) string {
+	if !strings.Contains(address, "番") {
+		return ""
+	}
+	if i := strings.IndexAny(address, " ("); i >= 0 {
+		address = address[:i]
+	}
+	for _, m := range patternNumberBan.FindAllStringSubmatchIndex(address, -1) {
+		if next, _ := utf8.DecodeRuneInString(address[m[1]:]); strings.ContainsRune("町丁内館街通", next) {
+			continue
+		}
+		if patternNumberHyphen.MatchString(address[:m[2]]) {
+			return ""
+		}
+		return address[m[2]:m[3]]
+	}
+	return ""
 }

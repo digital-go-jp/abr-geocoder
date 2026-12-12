@@ -58,7 +58,7 @@ func Test_isFullWidthHyphen(t *testing.T) {
 	}{
 		{"minus sign", '−', true},
 		{"full-width hyphen-minus", '－', true},
-		{"katakana prolonged sound mark", 'ー', true},
+		{"katakana prolonged sound mark", 'ー', false},
 		{"em dash", '—', true},
 		{"horizontal bar", '―', true},
 		{"half-width hyphen", '-', false},
@@ -89,6 +89,56 @@ func TestNormalizeUnmatchedNumbers(t *testing.T) {
 			name:  "full-width hyphen to half-width",
 			input: "１−２",
 			want:  "1-2",
+		},
+		{
+			name:  "long vowel mark between digits to hyphen",
+			input: "２ー３",
+			want:  "2-3",
+		},
+		{
+			name:  "long vowel mark in a katakana word kept",
+			input: "4丁目60クリーンアートビル",
+			want:  "4丁目60クリーンアートビル",
+		},
+		{
+			name:  "long vowel mark between a katakana and a digit kept",
+			input: "センター3",
+			want:  "センター3",
+		},
+		{
+			name:  "long vowel mark at the end of a katakana word kept",
+			input: "GG人財研修センター",
+			want:  "GG人財研修センター",
+		},
+		{
+			name:  "long vowel mark after a hiragana kept",
+			input: "らーめん横丁",
+			want:  "らーめん横丁",
+		},
+		{
+			name:  "long vowel mark after 丁目 to hyphen",
+			input: "1丁目ー2ー3",
+			want:  "1丁目-2-3",
+		},
+		{
+			name:  "long vowel mark after the last digit removed",
+			input: "河原町荒神口5ー",
+			want:  "河原町荒神口5",
+		},
+		{
+			name:  "run of long vowel marks between digits to hyphens",
+			input: "1ーー2",
+			want:  "1--2",
+		},
+		{
+			name:  "run of long vowel marks after a katakana kept",
+			input: "ラーーメン",
+			want:  "ラーーメン",
+		},
+		{
+			name:  "long vowel mark between kanji numerals to hyphen",
+			input: "六ー七",
+			want:  "六-七",
 		},
 		{
 			name:  "番地 to hyphen",
@@ -249,7 +299,7 @@ func TestExtractUnmatchedFromStandardized(t *testing.T) {
 		want         []string
 	}{
 		{
-			name:         "simple unmatched suffix",
+			name:         "字 drops before a koaza ending in a kanji numeral",
 			originalAddr: "香川県丸亀市原田町字東三分一1926-1",
 			matchedAddr:  "香川県丸亀市原田町",
 			want:         []string{"東三分一1926-1"},
@@ -270,7 +320,13 @@ func TestExtractUnmatchedFromStandardized(t *testing.T) {
 			name:         "大字 in matchedAddr only",
 			originalAddr: "長野県千曲市磯部字下河原1137",
 			matchedAddr:  "長野県千曲市大字磯部",
-			want:         []string{"下河原1137"},
+			want:         []string{"字下河原1137"},
+		},
+		{
+			name:         "字 stays before a katakana koaza with a lot number",
+			originalAddr: "三重県度会郡南伊勢町下津浦字ウシロ1110-4",
+			matchedAddr:  "三重県度会郡南伊勢町下津浦",
+			want:         []string{"字ウシロ1110-4"},
 		},
 		{
 			name:         "大字 in both addresses",

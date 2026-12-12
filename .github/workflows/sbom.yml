@@ -1,0 +1,60 @@
+name: sbom
+
+# Attaches CycloneDX SBOMs to each published release, generated from the
+# tagged source by cyclonedx-gomod:
+#   abr-geocoder.cdx.json      every module go.mod requires, including
+#                              development tools and every platform's DuckDB
+#                              bindings
+#   abrg-linux-amd64.cdx.json  the modules linked into the linux/amd64 binary
+#   abrdb-linux-amd64.cdx.json
+# The C/C++ libraries statically linked into DuckDB are not listed.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      GOOS: linux
+      GOARCH: amd64
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: false
+
+      - name: Install cyclonedx-gomod
+        run: go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+
+      - name: Generate
+        run: |
+          cyclonedx-gomod mod -licenses -std -json -output abr-geocoder.cdx.json
+          for bin in abrg abrdb; do
+            cyclonedx-gomod app -licenses -std -json -main "$bin/cmd/$bin" -output "$bin-linux-amd64.cdx.json"
+          done
+
+      # cyclonedx-gomod reads the version from a tag of the form vX.Y.Z. The
+      # release tags have no leading "v", so it writes a pseudo-version instead.
+      - name: Name the release as the version
+        run: |
+          for f in *.cdx.json; do
+            jq --arg tag "$TAG" '
+              .metadata.component.version as $old
+              | if ($old | startswith("v0.0.0-")) then . else error("unexpected version \($old)") end
+              | walk(if type == "string" then sub("abr-geocoder@\($old)"; "abr-geocoder@\($tag)") else . end)
+              | .metadata.component.version = $tag
+            ' "$f" > tmp.json
+            mv tmp.json "$f"
+          done
+
+      - name: Attach to the release
+        run: gh release upload "$TAG" abr-geocoder.cdx.json abrg-linux-amd64.cdx.json abrdb-linux-amd64.cdx.json --clobber

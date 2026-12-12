@@ -154,8 +154,9 @@ func TestDownloadFile_RetryAfterHTTPDate(t *testing.T) {
 	if len(*sleeps) != 1 {
 		t.Fatalf("waits = %v, want exactly one", *sleeps)
 	}
-	// HTTP-date resolution is one second; allow for elapsed time between the
-	// header being written and the delay being computed.
+	// HTTP-date resolution is one second.
+	// Allow for elapsed time between the header being written
+	// and the delay being computed.
 	if got := (*sleeps)[0]; got < 5*time.Second || got > 10*time.Second {
 		t.Errorf("wait = %v, want within (5s, 10s] from the HTTP-date Retry-After", got)
 	}
@@ -257,8 +258,8 @@ func TestDownloadFile_BackoffAbortsOnCancel(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
 		t.Errorf("DownloadFile returned after %v; backoff wait did not abort on cancel", elapsed)
 	}
-	// The cancellation must be identifiable by the caller; the aborted
-	// attempt's error stays attached for diagnosis.
+	// The cancellation must be identifiable by the caller.
+	// The aborted attempt's error stays attached for diagnosis.
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want errors.Is(err, context.Canceled)", err)
 	}

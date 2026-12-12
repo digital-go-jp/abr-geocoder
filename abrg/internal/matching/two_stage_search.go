@@ -3,7 +3,6 @@ package matching
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
@@ -16,6 +15,8 @@ import (
 type residentialParcelQuerier interface {
 	FindResidentialBestMatch(ctx context.Context, lgCode, machiazaID string, filter repository.ResidentialFilter) (*repository.ResidentialBestResult, error)
 	FindParcelExact(ctx context.Context, lgCode, machiazaID string, filter repository.ParcelFilter) (*repository.ParcelResult, error)
+	ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error)
+	MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*repository.MachiazaRow, error)
 }
 
 // twoStageSearch performs 2-stage address normalization.
@@ -49,8 +50,8 @@ func adjustMachiazaIDForChome(machiazaID, chomeNum string) string {
 		return machiazaID
 	}
 
-	chome, err := strconv.Atoi(string(digits))
-	if err != nil || chome <= 0 || chome > model.MaxChomeNumber {
+	chome, ok := model.ParseChomeNumber(string(digits))
+	if !ok {
 		return machiazaID
 	}
 
@@ -73,9 +74,9 @@ func (s *twoStageSearch) searchResidential(ctx context.Context, lgCode, machiaza
 		rsdtNum2 = numbers[2]
 	}
 
-	// If searchAddr carries chome notation (e.g. "舞浜2@:11"), the machiaza_id
-	// in hand may be the town without chome; the chome-specific one carries the
-	// chome number in its last three digits.
+	// If searchAddr carries chome notation (e.g. "舞浜2@:11"),
+	// the machiaza_id in hand may be the town without chome.
+	// The chome-specific one carries the chome number in its last three digits.
 	if parsed.HasChome && parsed.Chome != "" {
 		adjusted := adjustMachiazaIDForChome(machiazaID, parsed.Chome)
 		if adjusted != machiazaID {
@@ -119,13 +120,31 @@ func (s *twoStageSearch) searchResidential(ctx context.Context, lgCode, machiaza
 	return &result, nil
 }
 
+// setChomeName gives result the chome name of the machiaza it was found under.
+// When the cache names no chome for that machiaza, the name is built from the chome number.
+func (s *twoStageSearch) setChomeName(ctx context.Context, result *model.MatchedResult, parsed parsedAddress) error {
+	abr, err := s.repo.ChomeName(ctx, derefString(result.IDs.LgCode), derefString(result.IDs.MachiazaID))
+	if err != nil {
+		return fmt.Errorf("chome name search: %w", err)
+	}
+	if abr == nil {
+		chome := parsed.Chome + chomeSuffix
+		result.StructuredAddress.Chome = &chome
+		return nil
+	}
+	chome := char.NarrowASCII(*abr)
+	result.StructuredAddress.Chome = &chome
+	result.Machiaza.Names.Chome = abr
+	return nil
+}
+
 // parcelPrefixFor returns the prefix to try in front of the parcel number: the
 // character the address writes between the town name and the digits, unless the
 // town it matched already ends with it (字五軒丁 in 字五軒丁15-1), where the
 // character is part of the name and the number stands alone.
 func parcelPrefixFor(parsed parsedAddress, basic *model.MatchedResult) string {
 	prefix := parsed.parcelNumberPrefix()
-	if prefix == "" || strings.HasSuffix(basic.MatchedAddress, prefix) {
+	if prefix == "" || strings.HasSuffix(matchedTownName(basic), prefix) {
 		return ""
 	}
 	return prefix
@@ -147,6 +166,24 @@ func (s *twoStageSearch) searchParcel(ctx context.Context, lgCode, machiazaID st
 		return nil, nil
 	}
 	parcelCount := basic.Machiaza.ParcelCount
+	// A chome read from the first number names another row than the town matched.
+	// The lot is filed under that row when the row holds lots,
+	// and under the town when it holds none (弁天通３丁目 in 横浜市中区).
+	// A town without that chome row has no such chome.
+	var chomeRow *repository.MachiazaRow
+	if parsed.ChomeFromNumber && model.IsBaseMachiazaID(machiazaID) {
+		chomeID := adjustMachiazaIDForChome(machiazaID, parsed.Chome)
+		row, err := s.repo.MachiazaRow(ctx, lgCode, chomeID)
+		if err != nil {
+			return nil, fmt.Errorf("chome row: %w", err)
+		}
+		if row == nil {
+			return nil, nil
+		}
+		if row.ParcelCount > 0 {
+			machiazaID, parcelCount, chomeRow = chomeID, row.ParcelCount, row
+		}
+	}
 	useBase := parcelCount == 0 && canUseBaseMachiaza(machiazaID, basic)
 	// With no parcels here and no base machiaza to stand in, neither lookup
 	// below runs, so stop before building the search terms.
@@ -200,6 +237,9 @@ func (s *twoStageSearch) searchParcel(ctx context.Context, lgCode, machiazaID st
 		}
 		if pr != nil {
 			result := repository.ParcelResultToNormalized(pr)
+			if chomeRow != nil {
+				result.IDs.RsdtAddrFlg = chomeRow.RsdtAddrFlg
+			}
 			return &result, nil
 		}
 	}
@@ -236,11 +276,13 @@ func machiazaKey(basic *model.MatchedResult) (lgCode, machiazaID string, ok bool
 	return lgCode, machiazaID, true
 }
 
-// applyRsdtAddrFlg fills in rsdt_addr_flg, which is not in cache_parcel or
-// cache_rsdtdsp. A residential match is by definition in the 住居表示実施 part of
-// the machiaza, so the flag is always 1; inheriting it from basicResults would
-// report the base machiaza's flag, which in mixed rsdtdsp/parcel areas is 0 or
-// ambiguous (one row per flag) (issue #262).
+// applyRsdtAddrFlg fills in rsdt_addr_flg,
+// which is not in cache_parcel or cache_rsdtdsp.
+// A residential match is by definition in the 住居表示実施 part of the machiaza,
+// so the flag is always 1.
+// Inheriting it from basicResults would report the base machiaza's flag,
+// which in mixed rsdtdsp/parcel areas is 0 or ambiguous (one row per flag)
+// (issue #262).
 func applyRsdtAddrFlg(result, basic *model.MatchedResult, category model.Category) {
 	if result.IDs.RsdtAddrFlg != nil {
 		return
@@ -250,7 +292,8 @@ func applyRsdtAddrFlg(result, basic *model.MatchedResult, category model.Categor
 		result.IDs.RsdtAddrFlg = &flg
 		return
 	}
-	if basic.IDs.RsdtAddrFlg != nil {
+	// A lot found under another row than basic keeps the flag of that row.
+	if basic.IDs.RsdtAddrFlg != nil && derefString(result.IDs.MachiazaID) == derefString(basic.IDs.MachiazaID) {
 		result.IDs.RsdtAddrFlg = basic.IDs.RsdtAddrFlg
 	}
 }
@@ -296,12 +339,15 @@ func (s *twoStageSearch) normalizeWithBasic(
 
 	// Merge basic address info from basicResults (avoids redundant DB queries)
 	result.StructuredAddress.MergeFrom(&basic.StructuredAddress)
+	result.Machiaza.Names = basic.Machiaza.Names
 
-	// For residential search, extract chome from searchAddr if present (e.g., "舞浜2@:11" -> "2丁目")
-	if category == model.CategoryResidential && result.StructuredAddress.Chome == nil {
-		if parsed.HasChome && parsed.Chome != "" {
-			chome := parsed.Chome + "丁目"
-			result.StructuredAddress.Chome = &chome
+	// The residence may sit under a chome the basic result does not name:
+	// "舞浜2@:11" matches 舞浜 and finds block 11 under 舞浜２丁目.
+	// So may the lot, when the chome was read from the first number.
+	if result.StructuredAddress.Chome == nil && parsed.HasChome && parsed.Chome != "" &&
+		(category == model.CategoryResidential || derefString(result.IDs.MachiazaID) != machiazaID) {
+		if err := s.setChomeName(ctx, result, parsed); err != nil {
+			return nil, err
 		}
 	}
 

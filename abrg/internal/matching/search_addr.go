@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
@@ -64,31 +65,32 @@ func buildCityBasedSearchAddr(addr model.StructuredAddress, chomeSearchAddr stri
 
 // convertColonToChome converts a parsedAddress from "location:N-N" to "locationN@:N" for residential searches.
 // e.g., parsed("浦安市舞浜:2-11") -> parsedAddress with Chome="2", Numbers=["11"]
-// Returns the input unchanged if conversion is not applicable.
-func convertColonToChome(parsed parsedAddress) parsedAddress {
+// It returns the input unchanged and false when the first number does not read as a chome.
+func convertColonToChome(parsed parsedAddress) (parsedAddress, bool) {
 	// Skip if already has chome, or no numbers
 	if parsed.HasChome || len(parsed.Numbers) == 0 {
-		return parsed
+		return parsed, false
 	}
 
 	// Skip conversion if first number starts with alphabet or katakana (e.g., "A-20", "エ-46")
 	if startsWithAlphaOrKatakana(parsed.Numbers[0]) {
-		return parsed
+		return parsed, false
 	}
 
 	firstNum := extractFirstNumber(parsed.Numbers[0])
-	if firstNum == "" {
-		return parsed
+	if _, ok := model.ParseChomeNumber(firstNum); !ok {
+		return parsed, false
 	}
 
 	// Convert to chome pattern: move first number to chome position
 	result := parsed
 	result.Chome = firstNum
 	result.HasChome = true
+	result.ChomeFromNumber = true
 	result.Numbers = parsed.Numbers[1:]
 	result.LeadingHyphen = false // Leading hyphen was before the first number, now consumed
 
-	return result
+	return result, true
 }
 
 // startsWithAlphaOrKatakana checks if the string starts with A-Z or katakana.
@@ -97,5 +99,5 @@ func startsWithAlphaOrKatakana(s string) bool {
 		return false
 	}
 	r, _ := utf8.DecodeRuneInString(s)
-	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= 'ア' && r <= 'ン')
+	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || char.IsKatakanaNumberChar(r)
 }

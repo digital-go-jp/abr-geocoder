@@ -25,9 +25,22 @@ func calculateEditDistanceScore(editDist, addressLen int) float64 {
 	}
 	score = math.Round(score*scoreRoundingFactor) / scoreRoundingFactor
 
-	// Rounding can push score to 1.0 even when editDist > 0; cap at maxFuzzyMatchScore.
+	// Rounding can push score to 1.0 even when editDist > 0.
+	// Cap at maxFuzzyMatchScore.
 	if score >= 1.0 {
 		return maxFuzzyMatchScore
 	}
 	return score
+}
+
+// Score returns how close candidate is to searchAddr, from 1.0 for the same
+// string down to 0, on the scale fuzzy matches are scored on.
+func Score(searchAddr, candidate string) float64 {
+	return scoreRunes([]rune(searchAddr), candidate)
+}
+
+// scoreRunes is Score with searchAddr already decoded, so scoring many
+// candidates against one address decodes it only once.
+func scoreRunes(searchRunes []rune, candidate string) float64 {
+	return calculateEditDistanceScore(runeLevenshteinFrom(searchRunes, candidate), len(searchRunes))
 }

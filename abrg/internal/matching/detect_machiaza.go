@@ -14,6 +14,8 @@ import (
 // basicFinder is a consumer-defined interface for basic address lookup.
 type basicFinder interface {
 	FindBasicByAddress(ctx context.Context, params repository.BasicSearchParams) ([]repository.BasicResult, error)
+	ParcelLotMatch(ctx context.Context, lgCode, machiazaID, prcNum1, prcNum2 string) (repository.LotMatch, error)
+	ResidentialLotMatch(ctx context.Context, lgCode, machiazaID, blkNum, rsdtNum string) (repository.LotMatch, error)
 }
 
 // maxJaccardCandidates is the maximum number of candidates to retrieve for jaccard-based selection.
@@ -109,7 +111,9 @@ func buildFallbackAddress(baseAddress, afterColon string) (string, string) {
 // Chome adjustment is handled in impl.go based on category type (residential vs parcel).
 // originalAddr is the original user input (before normalization), used for jaccard-based selection
 // when multiple candidates have the same normalized_address but different koaza.
-func detectMachiaza(ctx context.Context, repo basicFinder, address string, prefCode string, originalAddr string) ([]model.MatchedResult, string, error) {
+// lot chooses among same-named candidates by the parcels and residential numbers they hold.
+// A number split off address itself takes the place of lot.numbers.
+func detectMachiaza(ctx context.Context, repo basicFinder, address, prefCode, originalAddr string, lot lotQuery) ([]model.MatchedResult, string, error) {
 	// Split address by colon (format: "町字名:数字部分")
 	baseAddress, afterColon, found := strings.Cut(address, ":")
 
@@ -143,14 +147,20 @@ func detectMachiaza(ctx context.Context, repo basicFinder, address string, prefC
 		}
 	}
 
+	if found {
+		lot.numbers = afterColon
+	}
+
 	// Try base address first
 	// For trailing hyphen case (e.g., "大塚1-"), search for "大塚1@" instead of "大塚"
 	searchKey := baseAddress
 	if isTrailingHyphen {
 		searchKey = baseAddress + afterColon + "@"
+		// The number is the chome, and no lot follows it.
+		lot.numbers = ""
 	}
 
-	results, err := queryAddressResults(ctx, repo, searchKey, prefCode, originalAddr)
+	results, err := queryAddressResults(ctx, repo, searchKey, prefCode, originalAddr, lot)
 	if err != nil {
 		return nil, address, err
 	}
@@ -172,7 +182,7 @@ func detectMachiaza(ctx context.Context, repo basicFinder, address string, prefC
 
 	// Try to match N線M号 pattern (Hokkaido colonial division addresses)
 	if senBase, senSuffix, hasSenGo := transform.ExtractSenGoSuffix(address); hasSenGo {
-		senResults, err := queryAddressResults(ctx, repo, senBase, prefCode, originalAddr)
+		senResults, err := queryAddressResults(ctx, repo, senBase, prefCode, originalAddr, lotQuery{})
 		if err != nil {
 			return nil, address, err
 		}
@@ -207,7 +217,7 @@ func tryMachiazaFallbackSearch(ctx context.Context, repo basicFinder, baseAddres
 		return nil, "", nil
 	}
 
-	results, err := queryAddressResults(ctx, repo, fallbackBase, prefCode, originalAddr)
+	results, err := queryAddressResults(ctx, repo, fallbackBase, prefCode, originalAddr, lotQuery{})
 	if err != nil {
 		return nil, "", err
 	}
@@ -218,9 +228,9 @@ func tryMachiazaFallbackSearch(ctx context.Context, repo basicFinder, baseAddres
 }
 
 // queryAddressResults executes the database query and returns full MatchedResult.
-// When multiple candidates have the same normalized_address but different koaza,
-// selects the one most similar to originalAddr using jaccard similarity.
-func queryAddressResults(ctx context.Context, repo basicFinder, address string, prefCode string, originalAddr string) ([]model.MatchedResult, error) {
+// When multiple candidates have the same normalized_address,
+// selectHoldingLot chooses one by jaccard similarity to originalAddr and by the input lot.
+func queryAddressResults(ctx context.Context, repo basicFinder, address, prefCode, originalAddr string, lot lotQuery) ([]model.MatchedResult, error) {
 	basicResults, err := repo.FindBasicByAddress(ctx, repository.BasicSearchParams{
 		Address:  address,
 		PrefCode: prefCode,
@@ -242,7 +252,10 @@ func queryAddressResults(ctx context.Context, repo basicFinder, address string, 
 			// Use jaccard similarity to select the variant closest to original input
 			// (e.g., "大一本松" prefers oaza_cho "大一本松" over "大1本松",
 			//        "八の坪" prefers koaza "八の坪" over "8の坪")
-			results = levenshtein.SelectBestByJaccard(results, originalAddr)
+			results, err = selectHoldingLot(ctx, repo, results, levenshtein.TopByJaccard(results, originalAddr), originalAddr, lot)
+			if err != nil {
+				return nil, err
+			}
 		} else {
 			// No originalAddr provided, just take the first (highest priority by ORDER BY)
 			results = results[:1]
@@ -262,11 +275,165 @@ func queryAddressResults(ctx context.Context, repo basicFinder, address string, 
 	return results, nil
 }
 
+// selectHoldingLot returns the candidate the input lot is in,
+// or the one asWritten chooses when the address writes no lot or no candidate holds it.
+// Among top, the candidates tied by spelling, it prefers the one holding the most of the lot.
+// Same-named machiaza that differ only in 大字 or 字 can both hold numbers,
+// and only the input lot tells which of them the address is in.
+// When none of top holds the lot and top[0] holds no numbers at all,
+// the candidates spelled differently are looked up the same way,
+// because a same-named machiaza spelled differently (萬願寺 for 万願寺) may hold the numbers of the area.
+// Two spellings that both hold numbers are separate areas, so the spelling decides there.
+// Among candidates holding the lot equally, the spelling of originalAddr with 大字 and 字 decides.
+func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.MatchedResult, originalAddr string, lot lotQuery) ([]model.MatchedResult, error) {
+	num1, num2 := splitLot(lot.numbers)
+	if num1 == "" {
+		return asWritten(top, originalAddr), nil
+	}
+	var holders []model.MatchedResult
+	var err error
+	if spansMachiaza(top) {
+		holders, err = bestLotHolders(ctx, repo, top, lot.category, num1, num2)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(holders) == 0 && top[0].Machiaza.ParcelCount == 0 && top[0].Machiaza.RsdtdspCount == 0 {
+		holders, err = bestLotHolders(ctx, repo, all, lot.category, num1, num2)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(holders) == 0 {
+		return asWritten(top, originalAddr), nil
+	}
+	return levenshtein.TopByJaccardAsWritten(holders, originalAddr)[:1], nil
+}
+
+// asWritten returns the one of top that no lot tells apart.
+// When several machiaza of top hold numbers, they are separate areas,
+// and the one spelled as originalAddr with 大字 and 字 is returned.
+// Otherwise top[0] is returned, because a machiaza holding no numbers is a second record of the one that does.
+func asWritten(top []model.MatchedResult, originalAddr string) []model.MatchedResult {
+	var numbered []model.MatchedResult
+	for i := range top {
+		if top[i].Machiaza.ParcelCount > 0 || top[i].Machiaza.RsdtdspCount > 0 {
+			numbered = append(numbered, top[i])
+		}
+	}
+	if !spansMachiaza(numbered) {
+		return top[:1]
+	}
+	return levenshtein.TopByJaccardAsWritten(numbered, originalAddr)[:1]
+}
+
+// How much of the input lot a candidate holds, from least to most.
+const (
+	lotHeldPrcNum1 = iota + 1 // a parcel matching prc_num1 alone
+	lotHeldBlock              // a residential block matching prc_num1 alone
+	lotHeldWhole              // a parcel or residential number matching the whole lot
+)
+
+// bestLotHolders returns the candidates holding the most of the lot, in their order,
+// or none when no candidate holds any of it.
+func bestLotHolders(ctx context.Context, repo basicFinder, candidates []model.MatchedResult, category model.Category, num1, num2 string) ([]model.MatchedResult, error) {
+	var holders []model.MatchedResult
+	bestHeld := 0
+	for i := range candidates {
+		// One machiaza appears as consecutive rows, one per rsdt_addr_flg.
+		if i > 0 && sameMachiaza(candidates[i-1], candidates[i]) {
+			continue
+		}
+		held, err := lotHeld(ctx, repo, &candidates[i], category, num1, num2)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case held == 0 || held < bestHeld:
+		case held > bestHeld:
+			bestHeld = held
+			holders = append(holders[:0], candidates[i])
+		default:
+			holders = append(holders, candidates[i])
+		}
+	}
+	return holders, nil
+}
+
+// lotHeld returns how much of the lot num1-num2 the candidate holds, or 0 for none.
+// Parcels and residential numbers are looked up only when the candidate has them,
+// so a cache built without either category is never queried for it.
+func lotHeld(ctx context.Context, repo basicFinder, c *model.MatchedResult, category model.Category, num1, num2 string) (int, error) {
+	lgCode, machiazaID, ok := machiazaKey(c)
+	if !ok {
+		return 0, nil
+	}
+	lookups := []struct {
+		count         int
+		otherCategory model.Category // the category that never matches this table
+		match         func(ctx context.Context, lgCode, machiazaID, first, second string) (repository.LotMatch, error)
+		partial       int
+	}{
+		{c.Machiaza.ParcelCount, model.CategoryResidential, repo.ParcelLotMatch, lotHeldPrcNum1},
+		{c.Machiaza.RsdtdspCount, model.CategoryParcel, repo.ResidentialLotMatch, lotHeldBlock},
+	}
+	held := 0
+	for _, l := range lookups {
+		if l.count == 0 || category == l.otherCategory {
+			continue
+		}
+		match, err := l.match(ctx, lgCode, machiazaID, num1, num2)
+		if err != nil {
+			return 0, err
+		}
+		if match == repository.LotMatchWhole {
+			return lotHeldWhole, nil
+		}
+		if match == repository.LotMatchFirst {
+			held = l.partial
+		}
+	}
+	return held, nil
+}
+
+// lotQuery is the number section following a machiaza name in the input,
+// with the category the address is matched in.
+type lotQuery struct {
+	numbers  string
+	category model.Category
+}
+
+// splitLot returns the first two components of the number section following a machiaza name.
+// For example, "295-48" gives "295" and "48", and "6-ロ" gives "6" and "ロ".
+func splitLot(numbers string) (num1, num2 string) {
+	parts, _, _ := parseNumbersAndBuilding(numbers)
+	if len(parts) == 0 {
+		return "", ""
+	}
+	num1 = numberComponent(parts[0], false)
+	if num1 != "" && len(parts) > 1 {
+		num2 = numberComponent(parts[1], true)
+	}
+	return num1, num2
+}
+
+// spansMachiaza reports whether results come from more than one machiaza.
+// One machiaza can appear twice, once per rsdt_addr_flg.
+func spansMachiaza(results []model.MatchedResult) bool {
+	for i := 1; i < len(results); i++ {
+		if !sameMachiaza(results[i], results[0]) {
+			return true
+		}
+	}
+	return false
+}
+
 // hasAmbiguousRsdtAddrFlg reports, per lg_code+machiaza_id, whether the candidates
 // contain rows with differing rsdt_addr_flg.
 func hasAmbiguousRsdtAddrFlg(results []model.MatchedResult) map[string]bool {
-	// Ambiguity needs at least two rows; skip the map allocations for the
-	// common single-candidate case (nil map reads are safe for callers).
+	// Ambiguity needs at least two rows.
+	// Skip the map allocations for the common single-candidate case
+	// (nil map reads are safe for callers).
 	if len(results) < 2 {
 		return nil
 	}

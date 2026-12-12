@@ -284,3 +284,151 @@ func TestCategoryKnown(t *testing.T) {
 		})
 	}
 }
+
+func TestInPref(t *testing.T) {
+	tests := []struct {
+		lgCode, pref string
+		want         bool
+	}{
+		{"131016", "13", true},
+		{"131016", "14", false},
+		{"011002", "1", true},
+		{"011002", "01", true},
+		{"131016", "all", true},
+		{"131016", "", true},
+		{"", "13", false},
+	}
+	for _, tt := range tests {
+		if got := InPref(tt.lgCode, tt.pref); got != tt.want {
+			t.Errorf("InPref(%q, %q) = %v, want %v", tt.lgCode, tt.pref, got, tt.want)
+		}
+	}
+}
+
+func TestFormatAddress_FullWidthDigits(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	tests := []struct {
+		name string
+		sa   StructuredAddress
+		want string
+	}{
+		{
+			name: "full-width koaza before a lot number",
+			sa:   StructuredAddress{City: strPtr("七尾市"), OazaCho: strPtr("大田町"), Koaza: strPtr("１１１"), PrcNum1: strPtr("11")},
+			want: "七尾市大田町１１１-11",
+		},
+		{
+			name: "full-width oaza before a full-width chome",
+			sa:   StructuredAddress{OazaCho: strPtr("東１"), Chome: strPtr("２丁目")},
+			want: "東１-２丁目",
+		},
+		{
+			name: "chome before a lot number",
+			sa:   StructuredAddress{OazaCho: strPtr("西初石"), Chome: strPtr("２丁目"), PrcNum1: strPtr("926"), PrcNum2: strPtr("3")},
+			want: "西初石２丁目926-3",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatAddress(&tt.sa); got != tt.want {
+				t.Errorf("FormatAddress() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRestoreABRNames(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	tests := []struct {
+		name        string
+		result      MatchedResult
+		wantAddress string
+		wantChome   string
+		wantKoaza   string
+	}{
+		{
+			name: "narrowed names go back to the ABR form",
+			result: MatchedResult{
+				MatchedAddress:    "千葉県流山市西初石2丁目926-3",
+				StructuredAddress: StructuredAddress{Pref: strPtr("千葉県"), City: strPtr("流山市"), OazaCho: strPtr("西初石"), Chome: strPtr("2丁目"), PrcNum1: strPtr("926"), PrcNum2: strPtr("3")},
+				Machiaza:          MachiazaData{Names: MachiazaNames{OazaCho: strPtr("西初石"), Chome: strPtr("２丁目")}},
+			},
+			wantAddress: "千葉県流山市西初石２丁目926-3",
+			wantChome:   "２丁目",
+		},
+		{
+			name: "the hyphen before a lot number stays",
+			result: MatchedResult{
+				MatchedAddress:    "石川県七尾市大田町111-11",
+				StructuredAddress: StructuredAddress{Pref: strPtr("石川県"), City: strPtr("七尾市"), OazaCho: strPtr("大田町"), Koaza: strPtr("111"), PrcNum1: strPtr("11")},
+				Machiaza:          MachiazaData{Names: MachiazaNames{OazaCho: strPtr("大田町"), Koaza: strPtr("１１１")}},
+			},
+			wantAddress: "石川県七尾市大田町１１１-11",
+			wantKoaza:   "１１１",
+		},
+		{
+			name: "a chome the matcher built from the input stays",
+			result: MatchedResult{
+				MatchedAddress:    "千葉県浦安市舞浜2丁目11",
+				StructuredAddress: StructuredAddress{Pref: strPtr("千葉県"), City: strPtr("浦安市"), OazaCho: strPtr("舞浜"), Chome: strPtr("2丁目"), BlkNum: strPtr("11")},
+				Machiaza:          MachiazaData{Names: MachiazaNames{OazaCho: strPtr("舞浜")}},
+			},
+			wantAddress: "千葉県浦安市舞浜2丁目11",
+			wantChome:   "2丁目",
+		},
+		{
+			name: "a result without machiaza names stays",
+			result: MatchedResult{
+				MatchedAddress:    "東京都千代田区",
+				StructuredAddress: StructuredAddress{Pref: strPtr("東京都"), City: strPtr("千代田区")},
+			},
+			wantAddress: "東京都千代田区",
+		},
+	}
+	deref := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := tt.result
+			r.RestoreABRNames()
+			if r.MatchedAddress != tt.wantAddress {
+				t.Errorf("MatchedAddress = %q, want %q", r.MatchedAddress, tt.wantAddress)
+			}
+			if got := deref(r.StructuredAddress.Chome); got != tt.wantChome {
+				t.Errorf("Chome = %q, want %q", got, tt.wantChome)
+			}
+			if got := deref(r.StructuredAddress.Koaza); got != tt.wantKoaza {
+				t.Errorf("Koaza = %q, want %q", got, tt.wantKoaza)
+			}
+		})
+	}
+}
+
+func TestParseChomeNumber(t *testing.T) {
+	tests := []struct {
+		digits string
+		want   int
+		wantOK bool
+	}{
+		{"1", 1, true},
+		{"100", 100, true},
+		{"101", 101, false},
+		{"821", 821, false},
+		{"0", 0, false},
+		{"", 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.digits, func(t *testing.T) {
+			got, ok := ParseChomeNumber(tt.digits)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("ParseChomeNumber(%q) = %d, %v, want %d, %v", tt.digits, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}

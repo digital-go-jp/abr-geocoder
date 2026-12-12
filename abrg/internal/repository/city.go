@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
@@ -47,7 +48,11 @@ func (r *DB) FindCityRecord(ctx context.Context, p CityRecordParams) (*CityResul
 		query += " AND pref_code = ?"
 		args = append(args, p.PrefCode)
 	}
-	query += " ORDER BY length(normalized_address) DESC LIMIT 1"
+	// Cities whose names normalize alike (鹿嶋市 and 鹿島市) are told apart by
+	// the spelling the address uses.
+	query += ` ORDER BY length(normalized_address) DESC,
+		contains(?, coalesce(county, '') || city || coalesce(ward, '')) DESC LIMIT 1`
+	args = append(args, p.Address)
 
 	result, err := queryOne(ctx, r.db, query, args, scanCityBasic)
 	if err != nil {
@@ -56,21 +61,28 @@ func (r *DB) FindCityRecord(ctx context.Context, p CityRecordParams) (*CityResul
 	return result, nil
 }
 
-// FindCityRecordFuzzy searches cache_city using editdist3 fuzzy matching.
+// FindCityRecordFuzzy returns the city of the prefecture closest to CityPart by util.EditDistance.
+// SoleOneCharApart of the result tells whether the name alone identifies the city.
 func (r *DB) FindCityRecordFuzzy(ctx context.Context, p CityFuzzyParams) (*CityResult, error) {
 	if p.PrefCode == "" || p.PrefCode == model.All {
 		return nil, nil
 	}
 
-	query := `SELECT lg_code, pref, county, city, ward
+	// dist weighs a kanji or kana as 3, so one_off compares the names character by character.
+	query := `WITH written AS (SELECT ? AS name)
+		SELECT lg_code, pref, county, city, ward,
+			one_off AND count(*) FILTER (WHERE one_off) OVER () = 1
 		FROM (
 			SELECT lg_code, pref, county, city, ward,
-				editdist3(?, normalized_address) AS dist
-			FROM cache_city WHERE pref_code = ?
-		) t WHERE dist <= ? ORDER BY dist ASC LIMIT 1`
+				` + duckdb.EditDistanceFunc + `(name, normalized_address) AS dist,
+				length(normalized_address) = length(name) AND len(list_filter(
+					range(1, length(name) + 1),
+					lambda i: name[i] != normalized_address[i])) = 1 AS one_off
+			FROM cache_city, written WHERE pref_code = ?
+		) t WHERE dist <= ? ORDER BY dist ASC, lg_code ASC LIMIT 1`
 
 	args := []any{p.CityPart, p.PrefCode, p.MaxEditDistance}
-	result, err := queryOne(ctx, r.db, query, args, scanCityBasic)
+	result, err := queryOne(ctx, r.db, query, args, scanCityFuzzy)
 	if err != nil {
 		return nil, fmt.Errorf("find city record fuzzy %q: %w", p.CityPart, err)
 	}
@@ -85,7 +97,7 @@ const maxCandidateLgCodes = 20
 // nearest first, to scope a search with no detected code. cache_city holds one
 // row per city and ward, so the lookup is cheap.
 func (r *DB) FindCandidateLgCodes(ctx context.Context, p CityFuzzyParams) ([]string, error) {
-	inner := `SELECT lg_code, editdist3(?, normalized_address) AS dist FROM cache_city`
+	inner := "SELECT lg_code, " + editDistance + " AS dist FROM cache_city"
 	args := []any{p.CityPart}
 
 	if p.PrefCode != "" && p.PrefCode != model.All {
@@ -126,37 +138,41 @@ func (r *DB) FindPrefecture(ctx context.Context, prefCode string) (*PrefectureRe
 
 // scanCityWithAddr scans a cache_city row with coordinates into CityResult.
 func scanCityWithAddr(row *sql.Row) (CityResult, error) {
-	var (
-		lgCode, prefName   sql.Null[string]
-		county, city, ward sql.Null[string]
-		lon, lat           sql.Null[float64]
-	)
-	if err := row.Scan(
-		&lgCode, &prefName, &county, &city, &ward,
-		&lon, &lat,
-	); err != nil {
+	var lon, lat sql.Null[float64]
+	cr, err := scanCityColumns(row, &lon, &lat)
+	if err != nil {
 		return CityResult{}, err
 	}
-	return CityResult{
-		LgCode: scanStr(lgCode),
-		Pref:   scanStr(prefName),
-		County: scanOpt(county),
-		City:   scanStr(city),
-		Ward:   scanOpt(ward),
-		Lon:    scanOpt(lon),
-		Lat:    scanOpt(lat),
-	}, nil
+	cr.Lon = scanOpt(lon)
+	cr.Lat = scanOpt(lat)
+	return cr, nil
 }
 
 // scanCityBasic scans a cache_city row without coordinates into CityResult.
 func scanCityBasic(row *sql.Row) (CityResult, error) {
+	return scanCityColumns(row)
+}
+
+// scanCityFuzzy scans a FindCityRecordFuzzy row into CityResult.
+func scanCityFuzzy(row *sql.Row) (CityResult, error) {
+	var sole bool
+	cr, err := scanCityColumns(row, &sole)
+	if err != nil {
+		return CityResult{}, err
+	}
+	cr.SoleOneCharApart = sole
+	return cr, nil
+}
+
+// scanCityColumns scans lg_code, pref, county, city and ward into CityResult,
+// and any further selected columns into extra.
+func scanCityColumns(row *sql.Row, extra ...any) (CityResult, error) {
 	var (
 		lgCode, prefName   sql.Null[string]
 		county, city, ward sql.Null[string]
 	)
-	if err := row.Scan(
-		&lgCode, &prefName, &county, &city, &ward,
-	); err != nil {
+	dest := append([]any{&lgCode, &prefName, &county, &city, &ward}, extra...)
+	if err := row.Scan(dest...); err != nil {
 		return CityResult{}, err
 	}
 	return CityResult{

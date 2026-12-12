@@ -4,9 +4,10 @@ package model
 type MatchQuery struct {
 	Address  string   `json:"address"`
 	Category Category `json:"category"`
-	// Pref restricts results to one prefecture code. "all" disables the
-	// filter; an empty string is not equivalent and leaves prefecture
-	// detection off in the matching engine.
+	// Pref restricts results to one prefecture code.
+	// "all" disables the filter.
+	// An empty string is not equivalent
+	// and leaves prefecture detection off in the matching engine.
 	Pref  string `json:"pref"`
 	Limit int    `json:"limit"`
 }
@@ -18,7 +19,8 @@ type MatchedResult struct {
 	// Semantics:
 	//   - nil: fully matched (no unmatched parts) → JSON: null
 	//   - []string{"..."}: has unmatched parts → JSON: ["..."]
-	// Producers must collapse empty slices to nil; clients never see [].
+	// Producers must collapse empty slices to nil.
+	// Clients never see [].
 	UnmatchedAddress  []string          `json:"unmatched_address"`
 	MatchLevel        MatchLevel        `json:"match_level"`
 	Score             float64           `json:"score"`
@@ -26,8 +28,9 @@ type MatchedResult struct {
 	StructuredAddress StructuredAddress `json:"structured_address"`
 	// Coordinates for geocoding (lon, lat) - internal use only, not exposed in normalize API response
 	Coordinates []float64 `json:"-"`
-	// Machiaza is set only for basic results, which are the ones the matcher
-	// can run a second-stage search from.
+	// Machiaza describes the machiaza of the result.
+	// The counts are set only for basic results, which are the ones the matcher can run a second-stage search from.
+	// Names is also set for the residential and parcel results found under a basic result.
 	Machiaza MachiazaData `json:"-"`
 }
 

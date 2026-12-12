@@ -163,7 +163,8 @@ func convertKanjiSegment(seg string) string {
 	value, consumed := evalKanjiNumber(runes, 0)
 
 	if consumed > 0 {
-		// Position-structure pattern found; convert and process remainder
+		// Position-structure pattern found.
+		// Convert and process remainder.
 		result := value
 		if consumed < len(runes) {
 			// Recursively process remaining characters
@@ -180,7 +181,8 @@ func convertKanjiSegment(seg string) string {
 		return strconv.Itoa(result)
 	}
 
-	// No pattern at start; treat entire segment as individual digits/multipliers
+	// No pattern at start.
+	// Treat entire segment as individual digits/multipliers.
 	return kanjiRunesFallback(runes)
 }
 
@@ -237,11 +239,16 @@ func containsKanjiNumbers(s string) bool {
 func kanjiPartToArabic(s string) string {
 	runes := []rune(s)
 	value, consumed := evalKanjiNumber(runes, 0)
-	if consumed == len(runes) && consumed > 0 {
+	switch {
+	case consumed == 0:
+		// Not a positional number: convert character by character.
+		return kanjiRunesFallback(runes)
+	case consumed == len(runes):
 		return strconv.Itoa(value)
 	}
-	// If not a pure kanji number sequence, fallback to individual character conversion
-	return kanjiRunesFallback(runes)
+	// evalKanjiNumber stops where a lower place follows 万 or 億 (三十五万|千四).
+	// convertKanjiSegment adds the rest to the part already read.
+	return convertKanjiSegment(s)
 }
 
 var (

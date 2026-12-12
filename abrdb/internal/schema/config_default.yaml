@@ -41,15 +41,12 @@ category:
       - name: county
         type: TEXT
         nullable: true
-        convert_fullwidth: true
       - name: city
         type: TEXT
         nullable: false
-        convert_fullwidth: true
       - name: ward
         type: TEXT
         nullable: true
-        convert_fullwidth: true
     pos_columns:
       - name: lg_code
         type: CHAR(6)
@@ -78,19 +75,15 @@ category:
       - name: oaza_cho
         type: TEXT
         nullable: true
-        convert_fullwidth: true
       - name: chome
         type: TEXT
         nullable: true
-        convert_fullwidth: true
       - name: koaza
         type: TEXT
         nullable: true
-        convert_fullwidth: true
       - name: machiaza_dist
         type: TEXT
         nullable: true
-        convert_fullwidth: true
       - name: rsdt_addr_flg
         type: SMALLINT
         nullable: false

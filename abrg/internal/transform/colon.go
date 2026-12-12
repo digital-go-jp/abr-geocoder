@@ -9,16 +9,13 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/normalize"
 )
 
-// Character ranges an address may end with. They are the single source for
-// every regex character class in this file; isAddressEndChar tests
-// addressEndChars as runes.
+// Character ranges an address may end with.
+// They are the single source for every regex character class in this file.
+// isAddressEndChar tests addressEndChars as runes.
 const (
-	kanjiBlockChars = "一-龥"
-	// katakanaBlockChars is the whole katakana block, wider than the range an
-	// address number uses.
-	katakanaBlockChars = "ァ-ヿ"
-	nonDigitEndChars   = "A-Z" + char.KatakanaNumberChars + kanjiBlockChars
-	addressEndChars    = `\d` + nonDigitEndChars
+	kanjiBlockChars  = "一-龥"
+	nonDigitEndChars = "A-Z" + char.KatakanaNumberChars + kanjiBlockChars
+	addressEndChars  = `\d` + nonDigitEndChars
 )
 
 // Regex patterns for colon insertion between text and address numbers.
@@ -29,9 +26,10 @@ var (
 	// chomeKanjiBlockGoPattern matches 丁目 + kanji block + number + 号 (e.g., "4丁目渡辺3号")
 	chomeKanjiBlockGoPattern = regexp.MustCompile(`(丁目)([` + kanjiBlockChars + `]+)(\d+)号\s*$`)
 
-	// chomeKanjiBlockNumPattern matches 丁目 + kanji block + number without 号 (e.g., "4丁目渡辺3")
-	// Excludes: 町 (town names), \d (digits), \s and \pZ (separate token; \s alone
-	// misses U+3000), - (hyphen patterns handled elsewhere)
+	// chomeKanjiBlockNumPattern matches 丁目 + kanji block + number without 号 (e.g., "4丁目渡辺3").
+	// Excludes: 町 (town names), \d (digits),
+	// \s and \pZ (separate token, as \s alone misses U+3000),
+	// - (hyphen patterns handled elsewhere).
 	chomeKanjiBlockNumPattern = regexp.MustCompile(`(丁目)([` + kanjiBlockChars + `]*[^町\d\s\pZ-])(\d+)\s*$`)
 
 	// chomeHyphenNumPattern matches 丁目 + hyphen + the address numbers
@@ -41,32 +39,35 @@ var (
 	chomeHyphenNumPattern = regexp.MustCompile(`(丁目)-(\d+(?:-[` + addressEndChars + `]+)*-?)\s*$`)
 
 	// textNumberBoundaryPattern matches typical address numbers at the end.
-	// Supports: numbers (123-4), alphabet (A-20), katakana (12-エ-46), kanji block + hyphen-number
-	// Excludes \pZ alongside \s so an ideographic space separates the number the
-	// same way an ASCII space does.
-	// A katakana address component is a single character (チ-1), so only one may
-	// carry a hyphenated remainder. A longer run stands on its own as a name
-	// (ミナトミライ); with a hyphen inside it, it is still a name (公団アパ-ト).
+	// Supports: numbers (123-4), alphabet (A-20), katakana (12-エ-46), kanji block + hyphen-number.
+	// Excludes \pZ alongside \s so an ideographic space separates the number
+	// the same way an ASCII space does.
+	// A katakana address component is a single character (チ-1),
+	// so only one may carry a hyphenated remainder.
+	// A longer run stands on its own as a name (ミナトミライ).
+	// With a hyphen inside it, it is still a name (公団アパ-ト).
 	textNumberBoundaryPattern = regexp.MustCompile(
 		`([^\d\s\pZ-A-Z` + char.KatakanaNumberChars + `])` +
 			`((?:\d+|[A-Z]+|[` + char.KatakanaNumberChars + `])(?:-[` + addressEndChars + `]+)*-?` +
 			`|[` + char.KatakanaNumberChars + `]+|(?:-\d+))\s*$`)
 
-	// katakanaNumberBoundaryPattern matches digits that follow a lone katakana,
-	// which the pattern above cannot cut because it takes no katakana on the
-	// left. The katakana ends a town name (長ガ1317) or prefixes a parcel number
-	// (松子セ16); either way the boundary belongs between it and the digits.
+	// katakanaNumberBoundaryPattern matches digits that follow a katakana,
+	// which the pattern above cannot cut because it takes no katakana on the left.
+	// The katakana ends a town name (長ガ1317, サンドマキ158)
+	// or prefixes a parcel number (松子セ16, 柳田町ヒヱ145).
+	// Either way the boundary belongs between it and the digits.
 	//
 	// It holds only for the first number in the address. Digits later on are a
 	// room or building number, and the katakana in front of them is the tail of
 	// a name (大通リ506, 屋敷ノ11), not a boundary.
 	katakanaNumberBoundaryPattern = regexp.MustCompile(
-		`^([^\d]*[^` + katakanaBlockChars + `\d][` + char.KatakanaNumberChars + `])` +
+		`^([^\d]*[` + char.KatakanaNumberChars + `])` +
 			`(\d+(?:-[` + addressEndChars + `]+)*-?)\s*$`)
 )
 
-// chomeRules inserts the colon after the 丁目 marker. It is ordered most
-// specific first; the first rule that changes the string wins.
+// chomeRules inserts the colon after the 丁目 marker.
+// It is ordered most specific first.
+// The first rule that changes the string wins.
 var (
 	chomeRules = []normalize.ReplaceRule{
 		{Re: chomeKanjiBlockGoPattern, Repl: "${1}:${2}-${3}"},

@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
       - name: Build ${{ matrix.dir }}
         run: cd ${{ matrix.dir }} && make build
@@ -62,6 +63,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
       - name: Integration tests against PostgreSQL
         run: cd abrdb && go test -count=1 -run Integration ./internal/infra/db/
@@ -76,12 +78,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
       - name: go vet ${{ matrix.dir }}
         run: cd ${{ matrix.dir }} && go vet ./...
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.2
+          version: v2.15.0
           working-directory: ${{ matrix.dir }}
       # Go 1.26 `go fix` bundles the modernize suite; -diff exits non-zero on any change.
       - name: modernize ${{ matrix.dir }}
@@ -94,6 +97,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
       - name: go mod tidy / go mod verify
         run: go mod tidy -diff && go mod verify
@@ -108,6 +112,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+          check-latest: true
           cache: true
       # Version pinned via the go.mod tool directive, so local and CI runs use
       # the same scanner.
