@@ -250,11 +250,16 @@ func extractUnmatchedPrefixFromBeforeColon(beforeColon, matchedAddr string) stri
 	normalizedBefore, _ = util.RemoveOazaAza(normalizedBefore)
 	normalizedMatched, _ = util.RemoveOazaAza(normalizedMatched)
 
-	// Find where normalizedMatched ends in normalizedBefore
-	// e.g., normalizedBefore="嬉野市嬉野町下野長波須ハ丙", normalizedMatched="嬉野市嬉野町下野"
+	// The match reads a small kana as its full-size form, so the comparison does too.
+	// The offsets found hold in normalizedBefore.
+	before := util.WithFullSizeKana(normalizedBefore)
+	matched := util.WithFullSizeKana(normalizedMatched)
+
+	// Find where matched ends in before
+	// e.g., before="嬉野市嬉野町下野長波須ハ丙", matched="嬉野市嬉野町下野"
 	// -> unmatched is "長波須ハ丙"
-	if strings.HasPrefix(normalizedBefore, normalizedMatched) {
-		unmatched := normalizedBefore[len(normalizedMatched):]
+	if strings.HasPrefix(before, matched) {
+		unmatched := normalizedBefore[len(matched):]
 		if unmatched != "" {
 			return unmatched
 		}
@@ -262,10 +267,10 @@ func extractUnmatchedPrefixFromBeforeColon(beforeColon, matchedAddr string) stri
 
 	// Try to find the longest common suffix of matchedAddr in beforeColon
 	// and extract what comes after it
-	matchedRunes := []rune(normalizedMatched)
+	matchedRunes := []rune(matched)
 	for suffixLen := min(len(matchedRunes), 10); suffixLen >= 2; suffixLen-- {
 		suffix := string(matchedRunes[len(matchedRunes)-suffixLen:])
-		if idx := strings.LastIndex(normalizedBefore, suffix); idx >= 0 {
+		if idx := strings.LastIndex(before, suffix); idx >= 0 {
 			unmatched := normalizedBefore[idx+len(suffix):]
 			if unmatched != "" {
 				return unmatched

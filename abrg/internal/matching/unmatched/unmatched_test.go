@@ -350,6 +350,18 @@ func TestExtractUnmatchedPrefixFromBeforeColon(t *testing.T) {
 			want:        "長波須ハ丙",
 		},
 		{
+			name:        "town matched in another kana size",
+			beforeColon: "坂井市丸岡町8ッ口第2号",
+			matchedAddr: "福井県坂井市丸岡町八ツ口",
+			want:        "第2号",
+		},
+		{
+			name:        "small kana of the unmatched part kept",
+			beforeColon: "坂井市丸岡町8ツ口3ッ屋",
+			matchedAddr: "福井県坂井市丸岡町八ッ口",
+			want:        "3ッ屋",
+		},
+		{
 			name:        "exact match yields empty",
 			beforeColon: "嬉野市嬉野町下野",
 			matchedAddr: "佐賀県嬉野市嬉野町大字下野",

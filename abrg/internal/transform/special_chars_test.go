@@ -10,8 +10,8 @@ import (
 // TSV yields exactly the same pair list as the LF form.
 func TestParseSpecialCharPairs_CRLF(t *testing.T) {
 	want := parseSpecialCharPairs(specialCharsData)
-	if len(want) != 413*2 {
-		t.Fatalf("parseSpecialCharPairs() returned %d pairs, want 413", len(want)/2)
+	if len(want) != 416*2 {
+		t.Fatalf("parseSpecialCharPairs() returned %d pairs, want 416", len(want)/2)
 	}
 
 	crlf := strings.ReplaceAll(specialCharsData, "\n", "\r\n")
@@ -69,6 +69,26 @@ func TestStandardizeSpecialChars(t *testing.T) {
 			name:        "ケ→ガ: 東桜ケ丘",
 			input:       "福島県喜多方市東桜ケ丘",
 			want:        "福島県喜多方市東桜ガ丘",
+			wantChanged: true,
+		},
+		// ヵ → ガ (DB: 兵庫県川辺郡猪名川町木津字正ヵ本)
+		// ABR の町字名は「ヵ」を「ヶ」と同じ用法で使う
+		{
+			name:        "ヵ→ガ: 正ヵ本",
+			input:       "兵庫県川辺郡猪名川町木津字正ヵ本",
+			want:        "兵庫県川辺郡猪名川町木津字正ガ本",
+			wantChanged: true,
+		},
+		{
+			name:        "ゕ→ガ: 正ゕ本",
+			input:       "兵庫県川辺郡猪名川町木津字正ゕ本",
+			want:        "兵庫県川辺郡猪名川町木津字正ガ本",
+			wantChanged: true,
+		},
+		{
+			name:        "ゖ→ガ: 釜ゖ台",
+			input:       "秋田県にかほ市釜ゖ台",
+			want:        "秋田県にかほ市釜ガ台",
 			wantChanged: true,
 		},
 		// が は変換しない（HiraganaToKatakanaで自然にガになる）

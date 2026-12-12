@@ -15,6 +15,8 @@ func TestRuneLevenshtein(t *testing.T) {
 		{"single ASCII diff", "hello", "hallo", 1},
 		{"identical kanji", "福山市", "福山市", 0},
 		{"single kanji diff", "港町", "旭町", 1},
+		{"small kana for its full-size form", "8ッ口", "8ツ口", 0},
+		{"small kana for another kana", "8ッ口", "8ヤ口", 1},
 		{"kanji prefix match", "福山市港町", "福山市旭町", 1},
 		{"completely different kanji", "東京都", "大阪府", 3},
 		{"mixed kanji/kana", "港区", "湊区", 1},

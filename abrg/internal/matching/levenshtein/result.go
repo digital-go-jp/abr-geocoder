@@ -51,6 +51,7 @@ func processResults(candidates []repository.BasicResult, searchAddr, searchNumbe
 	town := townBeforeParcelPrefix(searchAddr, searchNumbers)
 	townIDs := map[string]bool{}
 	searchRunes := []rune(searchAddr)
+	var scoredResults []scored
 
 	for i := range candidates {
 		brd := &candidates[i]
@@ -96,13 +97,10 @@ func processResults(candidates []repository.BasicResult, searchAddr, searchNumbe
 			continue
 		}
 
-		results = append(results, toMatchedResult(brd, searchAddr, searchRunes, searchNumbers, normalizedAddr))
+		scoredResults = append(scoredResults, scored{toMatchedResult(brd, searchAddr, searchRunes, searchNumbers, normalizedAddr), stdAddress})
 	}
 
-	// Sort by score descending
-	slices.SortFunc(results, func(a, b model.MatchedResult) int {
-		return cmp.Compare(b.Score, a.Score)
-	})
+	results = sortByScore(scoredResults, searchRunes)
 
 	// A town written exactly, followed by a parcel number with a prefix
 	// (三島ヰ6697), outranks other towns that read the prefix as part of their
@@ -121,6 +119,39 @@ func processResults(candidates []repository.BasicResult, searchAddr, searchNumbe
 	return results, numberChome
 }
 
+// scored is a result and the normalized address it was scored against.
+type scored struct {
+	result model.MatchedResult
+	addr   string
+}
+
+// sortByScore returns the results of s by score, highest first.
+// The score reads a small kana as its full-size form,
+// so two towns whose names differ only in the size of a kana score the same.
+// Of such a pair the town written in the sizes of the search address comes first.
+func sortByScore(s []scored, searchRunes []rune) []model.MatchedResult {
+	slices.SortFunc(s, func(a, b scored) int {
+		return cmp.Compare(b.result.Score, a.result.Score)
+	})
+	searchHasSmall := util.HasSmallKana(string(searchRunes))
+	for i := range s {
+		if !searchHasSmall && !util.HasSmallKana(s[i].addr) {
+			continue
+		}
+		for j := i + 1; j < len(s) && s[j].result.Score == s[i].result.Score; j++ {
+			if s[i].addr != s[j].addr && util.WithFullSizeKana(s[i].addr) == util.WithFullSizeKana(s[j].addr) &&
+				runeDistance(searchRunes, s[j].addr, false) < runeDistance(searchRunes, s[i].addr, false) {
+				s[i], s[j] = s[j], s[i]
+			}
+		}
+	}
+	var results []model.MatchedResult
+	for i := range s {
+		results = append(results, s[i].result)
+	}
+	return results
+}
+
 // toMatchedResult scores a candidate against the search address and builds its
 // result. searchRunes is searchAddr decoded into runes.
 func toMatchedResult(brd *repository.BasicResult, searchAddr string, searchRunes []rune, searchNumbers, normalizedAddr string) model.MatchedResult {
@@ -129,6 +160,10 @@ func toMatchedResult(brd *repository.BasicResult, searchAddr string, searchRunes
 	// The query filters candidates by util.EditDistance, which weighs a kanji or kana as 3.
 	// The score is the distance in characters.
 	result.Score = scoreRunes(searchRunes, brd.NormalizedAddress)
+	if result.Score >= 1 && searchAddr != brd.NormalizedAddress {
+		// The two differ in the size of a kana, which the distance does not count.
+		result.Score = maxFuzzyMatchScore
+	}
 	result.MatchLevel = matchlevel.DetermineMatchLevel(&result.IDs)
 	result.MatchedAddress = model.FormatAddress(&result.StructuredAddress)
 	result.UnmatchedAddress = extractUnmatchedAddress(searchNumbers, &result.StructuredAddress, searchAddr, normalizedAddr, result.MatchedAddress)
