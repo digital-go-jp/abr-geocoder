@@ -113,6 +113,7 @@ func (n *Impl) townPortion(addr string) string {
 
 // isPureSubstitution reports whether a and b have the same rune length and
 // differ in at most maxTownTypos positions (i.e. no insertions or deletions).
+// A small kana and its full-size form count as the same character.
 func isPureSubstitution(a, b string) bool {
 	ra, rb := []rune(a), []rune(b)
 	if len(ra) == 0 || len(ra) != len(rb) {
@@ -120,7 +121,7 @@ func isPureSubstitution(a, b string) bool {
 	}
 	diff := 0
 	for i := range ra {
-		if ra[i] != rb[i] {
+		if util.FullSizeKana(ra[i]) != util.FullSizeKana(rb[i]) {
 			diff++
 			if diff > maxTownTypos {
 				return false

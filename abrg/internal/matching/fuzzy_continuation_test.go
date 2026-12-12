@@ -16,6 +16,7 @@ func TestIsPureSubstitution(t *testing.T) {
 		{"single substitution gaiji", "紀●井町", "紀尾井町", true},
 		{"single substitution kanji", "紀緒井町", "紀尾井町", true},
 		{"two substitutions exceed max", "紀●○町", "紀尾井町", false},
+		{"kana sizes are not substitutions", "チョロベッ", "チヨロベツ", true},
 		{"insertion changes length", "福室字久保野", "福室字久保野二番", false},
 		{"deletion changes length", "八条寺内町", "八条寺ノ内町", false},
 		{"empty input", "", "紀尾井町", false},

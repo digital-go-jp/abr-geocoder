@@ -81,6 +81,74 @@ func TestCorpusInputs(t *testing.T) {
 			wantMatchedAddress: "岩手県花巻市石鳥谷町北寺林第１１地割107-1",
 		},
 		{
+			// ABR writes 八ツ口, lg_code=182109 machiaza_id=0206000, and has no koaza under it.
+			name:                 "small kana and an unknown numbered koaza",
+			query:                query("福井県坂井市丸岡町八ッ口第２号４番地１", model.CategoryAll),
+			wantMatchLevel:       model.MatchLevelMachiaza,
+			wantMatchedAddress:   "福井県坂井市丸岡町八ツ口",
+			wantUnmatchedAddress: []string{"第2号4-1"},
+		},
+		{
+			// ABR has チヨロベツ, lg_code=016616 machiaza_id=0032102, next to チョロベツ沢.
+			name:               "small kana where a longer name has it",
+			query:              query("北海道釧路郡釧路町大字昆布森村字チョロベツ76番地10", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "北海道釧路郡釧路町大字昆布森村字チヨロベツ76-10",
+		},
+		{
+			// ABR has 原庄右エ門, lg_code=044458 machiaza_id=0628000, next to 原庄右ェ門前.
+			name:               "full-size kana where a longer name has the small one",
+			query:              query("宮城県加美郡加美町字原庄右ェ門21番地", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "宮城県加美郡加美町字原庄右エ門21",
+		},
+		{
+			// ABR records 七ッ池町 with residential numbers and 七ツ池町 with parcels as two towns.
+			// lg_code=072036 machiaza_id=0027000 is 七ッ池町.
+			name:               "small kana of a town recorded in both sizes",
+			query:              query("福島県郡山市七ッ池町17", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelResidentialBlock,
+			wantMatchedAddress: "福島県郡山市七ッ池町17",
+		},
+		{
+			// 町 is left out, so both towns are as near, and the one written in the same size is taken.
+			// lg_code=072036 machiaza_id=0246000 is 七ツ池町.
+			name:                 "full-size kana of a town recorded in both sizes, 町 left out",
+			query:                query("福島県郡山市七ツ池２番地の２", model.CategoryAll),
+			wantMatchLevel:       model.MatchLevelMachiaza,
+			wantMatchedAddress:   "福島県郡山市七ツ池町",
+			wantUnmatchedAddress: []string{"2-2"},
+		},
+		{
+			// The branch of a parcel number keeps its size: 96-ツ exists, 96-ッ does not.
+			name:                 "small kana as the branch of a parcel number",
+			query:                query("福島県福島市町庭坂字深沢96番地ッ", model.CategoryAll),
+			wantMatchLevel:       model.MatchLevelMachiazaDetail,
+			wantMatchedAddress:   "福島県福島市町庭坂字深沢",
+			wantUnmatchedAddress: []string{"96-ッ"},
+		},
+		{
+			// ABR writes ヵ where addresses write ヶ, lg_code=283011 machiaza_id=0014123.
+			name:               "small ke for the small ka of ABR",
+			query:              query("兵庫県川辺郡猪名川町木津字正ヶ本1", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "兵庫県川辺郡猪名川町木津字正ヵ本1",
+		},
+		{
+			// A name of katakana alone is not searched fuzzily, lg_code=392022 machiaza_id=0010306.
+			name:               "small ke for the small ka of ABR in a katakana name",
+			query:              query("高知県室戸市元イヲヶハナ", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelMachiazaDetail,
+			wantMatchedAddress: "高知県室戸市元イヲヵハナ",
+		},
+		{
+			// ㇱ is a small form of シ, lg_code=024431 machiaza_id=0005181.
+			name:               "full-size kana for a small kana of the phonetic extensions",
+			query:              query("青森県三戸郡田子町大字田子字水無シ3", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "青森県三戸郡田子町大字田子字水無ㇱ3",
+		},
+		{
 			// Without the 地割, the address stops at 川目町, a town of another name.
 			// lg_code=032018 machiaza_id=0095101 is 川目第１地割.
 			name:                 "chiwari left out where another town is found first",

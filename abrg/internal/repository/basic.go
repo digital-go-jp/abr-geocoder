@@ -196,10 +196,12 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 	maxEditDist := util.MaxEditDistance(len(p.SearchAddr))
 
 	// editdist3 counts every character as 1, so it is a cheap lower bound of the distance.
+	// Both sides are given in full-size kana, as util.EditDistance reads them.
 	// CASE makes DuckDB call the Go function only for the rows that pass the bound.
 	query := "SELECT " + basicColumns + " FROM cache_machiaza" +
-		" WHERE CASE WHEN editdist3(?, normalized_address) <= ? THEN " + editDistance + " <= ? ELSE false END"
-	args := []any{p.SearchAddr, maxEditDist, p.SearchAddr, maxEditDist}
+		" WHERE CASE WHEN editdist3(?, translate(normalized_address, '" + util.SmallKana + "', '" + util.FullSizeKanaOf + "')) <= ?" +
+		" THEN " + editDistance + " <= ? ELSE false END"
+	args := []any{util.WithFullSizeKana(p.SearchAddr), maxEditDist, p.SearchAddr, maxEditDist}
 
 	if p.MachiazaID != "" && p.LgCode != "" {
 		if p.MachiazaID == model.UnknownMachiazaID {
