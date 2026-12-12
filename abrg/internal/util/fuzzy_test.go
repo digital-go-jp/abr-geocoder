@@ -24,7 +24,8 @@ func TestEditDistance(t *testing.T) {
 		{"every small kana", "ッャュョァィゥェォヮ", "ツヤユヨアイウエオワ", 0},
 		{"small kana for another kana", "8ッ口", "8ヤ口", 3},
 		{"small kana deleted", "8ッ口", "8口", 3},
-		{"small ka and small shi keep their cost", "正ヵ本ㇱ", "正カ本シ", 6},
+		{"small kana of the phonetic extensions block", "ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ", "クシストヌハヒフヘホムラリルレロ", 0},
+		{"small ka is not a small form of カ", "正ヵ本", "正カ本", 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -39,7 +40,7 @@ func TestEditDistance(t *testing.T) {
 }
 
 func TestHasSmallKana(t *testing.T) {
-	for r := rune(0x3041); r <= 0x30FF; r++ {
+	for r := rune(0x3041); r <= 0x31FF; r++ {
 		if got, want := HasSmallKana(string(r)), FullSizeKana(r) != r; got != want {
 			t.Errorf("HasSmallKana(%q) = %v, want %v", r, got, want)
 		}
@@ -47,7 +48,7 @@ func TestHasSmallKana(t *testing.T) {
 }
 
 func TestFullSizeKanaOf(t *testing.T) {
-	if want := "アイウエオツヤユヨワ"; FullSizeKanaOf != want {
+	if want := "アイウエオツヤユヨワクシストヌハヒフヘホムラリルレロ"; FullSizeKanaOf != want {
 		t.Errorf("FullSizeKanaOf = %q, want %q", FullSizeKanaOf, want)
 	}
 }

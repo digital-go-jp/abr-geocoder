@@ -128,6 +128,27 @@ func TestCorpusInputs(t *testing.T) {
 			wantUnmatchedAddress: []string{"96-ッ"},
 		},
 		{
+			// ABR writes ヵ where addresses write ヶ, lg_code=283011 machiaza_id=0014123.
+			name:               "small ke for the small ka of ABR",
+			query:              query("兵庫県川辺郡猪名川町木津字正ヶ本1", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "兵庫県川辺郡猪名川町木津字正ヵ本1",
+		},
+		{
+			// A name of katakana alone is not searched fuzzily, lg_code=392022 machiaza_id=0010306.
+			name:               "small ke for the small ka of ABR in a katakana name",
+			query:              query("高知県室戸市元イヲヶハナ", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelMachiazaDetail,
+			wantMatchedAddress: "高知県室戸市元イヲヵハナ",
+		},
+		{
+			// ㇱ is a small form of シ, lg_code=024431 machiaza_id=0005181.
+			name:               "full-size kana for a small kana of the phonetic extensions",
+			query:              query("青森県三戸郡田子町大字田子字水無シ3", model.CategoryAll),
+			wantMatchLevel:     model.MatchLevelParcel,
+			wantMatchedAddress: "青森県三戸郡田子町大字田子字水無ㇱ3",
+		},
+		{
 			// Without the 地割, the address stops at 川目町, a town of another name.
 			// lg_code=032018 machiaza_id=0095101 is 川目第１地割.
 			name:                 "chiwari left out where another town is found first",

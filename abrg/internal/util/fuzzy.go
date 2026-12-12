@@ -46,14 +46,21 @@ func editCost(r rune) int {
 // FullSizeKana returns the full-size form of a small katakana, and any other character as it is.
 // The fuzzy search compares addresses through it.
 // Addresses write the same name with either size, as in 八ッ口 and 八ツ口.
+// ヵ and ヶ are not among them, because the normalization reads both as ガ.
 func FullSizeKana(r rune) rune {
 	switch r {
 	case 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ', 'ッ', 'ャ', 'ュ', 'ョ', 'ヮ':
 		// Each of these sits one code point before its full-size form.
 		return r + 1
 	}
+	if 'ㇰ' <= r && r <= 'ㇿ' {
+		return extendedFullSizeKana[r-'ㇰ']
+	}
 	return r
 }
+
+// extendedFullSizeKana is the full-size forms of the small katakana of the phonetic extensions block, ㇰ to ㇿ in code point order.
+var extendedFullSizeKana = []rune("クシストヌハヒフヘホムラリルレロ")
 
 // WithFullSizeKana returns s with every small kana as its full-size form.
 // Both forms take the same number of bytes, so byte offsets hold across the two strings.
@@ -62,7 +69,7 @@ func WithFullSizeKana(s string) string {
 }
 
 // SmallKana is the characters FullSizeKana changes.
-const SmallKana = "ァィゥェォッャュョヮ"
+const SmallKana = "ァィゥェォッャュョヮㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ"
 
 // FullSizeKanaOf is what FullSizeKana changes each character of SmallKana to, in the same order.
 var FullSizeKanaOf = WithFullSizeKana(SmallKana)
