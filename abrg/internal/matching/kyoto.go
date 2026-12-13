@@ -5,14 +5,13 @@ package matching
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/digital-go-jp/abr-geocoder/abrg/internal/repository"
-
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/normalize"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
 )
 
 // buildSearchAddrWithoutKyotoSt builds searchAddr for parcel/rsdtdsp searches from structured_address.
@@ -84,8 +83,7 @@ func (n *Impl) withoutKyotoStreets(searchAddr string) []string {
 }
 
 // writtenKyotoTown returns the town at the end of a Kyoto address, looked up without the streets written before it.
-// It returns nil when the address names no such town,
-// or when the ward has several towns of that name, which only the streets tell apart.
+// It returns nil when the address names no such town.
 func (n *Impl) writtenKyotoTown(ctx context.Context, searchAddr, pref, normalizedAddr string, category model.Category) (*model.MatchedResult, error) {
 	for _, townOnly := range n.withoutKyotoStreets(searchAddr) {
 		_, results, err := n.detectBySearchAddr(ctx, townOnly, pref, normalizedAddr, category)
@@ -95,32 +93,31 @@ func (n *Impl) writtenKyotoTown(ctx context.Context, searchAddr, pref, normalize
 		if len(results) == 0 {
 			continue
 		}
-		name, _, _ := strings.Cut(townOnly, ":")
-		several, err := n.severalTownsNamed(ctx, name, pref)
-		if err != nil || several {
-			return nil, err
-		}
 		return &results[0], nil
 	}
 	return nil, nil
 }
 
-// severalTownsNamed reports whether more than one town has the normalized name.
-func (n *Impl) severalTownsNamed(ctx context.Context, name, pref string) (bool, error) {
-	rows, err := n.repo.FindBasicByAddress(ctx, repository.BasicSearchParams{Address: name, PrefCode: pref, Limit: maxJaccardCandidates})
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(rows, func(row repository.BasicResult) bool {
-		return row.LgCode != rows[0].LgCode || row.MachiazaID != rows[0].MachiazaID
-	}), nil
-}
-
 // namesAnotherTown reports whether the first of results is in a town other than town.
+// Towns of different names are the same town only when one writes its chome inside the name and the other apart,
+// because ABR records some towns both as 笹屋町 with 三丁目 and as 笹屋町三丁目 under streets.
 func namesAnotherTown(results []model.MatchedResult, town *model.MatchedResult) bool {
 	if len(results) == 0 {
 		return false
 	}
-	got, want := results[0].StructuredAddress.OazaCho, town.StructuredAddress.OazaCho
-	return got != nil && want != nil && *got != *want
+	got, want := results[0].StructuredAddress, town.StructuredAddress
+	if got.OazaCho == nil || want.OazaCho == nil || *got.OazaCho == *want.OazaCho {
+		return false
+	}
+	if (got.Chome == nil) == (want.Chome == nil) {
+		return true
+	}
+	return townWithChome(got) != townWithChome(want)
+}
+
+// townWithChome returns the town name followed by its chome, with the numerals in one form (三丁目, ３丁目 and 3丁目 alike).
+func townWithChome(sa model.StructuredAddress) string {
+	s, _ := normalize.NFKCNormalize(derefString(sa.OazaCho) + derefString(sa.Chome))
+	s, _ = transform.KanjiToArabic(s)
+	return s
 }
