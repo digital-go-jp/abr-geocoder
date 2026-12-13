@@ -24,21 +24,13 @@ func TestIssue365(t *testing.T) {
 			Limit:    1,
 		}
 	}
-	noChome := func(address string) normalizeTestCase {
-		return normalizeTestCase{
-			name:                 "issue365 [" + address + "] lot number is not a chome",
-			query:                query(address),
-			wantUnmatchedAddress: []string{},
-			wantStructured:       map[string]any{FieldChome: nil},
-		}
-	}
-
 	cityOnly := func(address, unmatched string) normalizeTestCase {
 		return normalizeTestCase{
 			name:                 "issue365 [" + address + "] no chome taken",
 			query:                query(address),
 			wantMatchLevel:       model.MatchLevelCity,
 			wantUnmatchedAddress: []string{unmatched},
+			wantStructured:       map[string]any{FieldChome: nil},
 		}
 	}
 
@@ -88,12 +80,12 @@ func TestIssue365(t *testing.T) {
 			wantMatchedAddress:   "埼玉県さいたま市見沼区大字深作",
 			wantUnmatchedAddress: []string{"字溜井原307"},
 		},
-		noChome("熊本県熊本市西区二本木126番地"),
-		noChome("熊本県熊本市西区二本木6番地"),
-		noChome("東京都新宿区西新宿826番地"),
-		noChome("熊本県熊本市西区二本木町126番地"),
-		noChome("佐賀県唐津市大字唐津515番地"),
-		noChome("東京都千代田区神田旭町14番地"),
+		cityOnly("熊本県熊本市西区二本木126番地", "二本木126"),
+		cityOnly("熊本県熊本市西区二本木6番地", "二本木6"),
+		cityOnly("東京都新宿区西新宿826番地", "西新宿826"),
+		cityOnly("熊本県熊本市西区二本木町126番地", "二本木町126"),
+		cityOnly("佐賀県唐津市大字唐津515番地", "大字唐津515"),
+		cityOnly("東京都千代田区神田旭町14番地", "神田旭町14"),
 		{
 			// The leading 2 names a chome of 西新宿, as in 西新宿2-8-1.
 			name:                 "issue365 [東京都新宿区西親宿2-8-1] chome before a hyphen",

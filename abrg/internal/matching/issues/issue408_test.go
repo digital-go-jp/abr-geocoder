@@ -30,18 +30,29 @@ func TestIssue408(t *testing.T) {
 			wantStructured:       map[string]any{FieldCity: "鷹栖町", FieldOazaCho: "１０線", FieldKoaza: "３号"},
 		})
 	}
-	for _, category := range []model.Category{model.CategoryBasic, model.CategoryAll} {
+	// lg_code=431036 machiaza_id=0009001 is 上熊本1丁目 in 熊本市西区, and the
+	// input leaves the ward out. The numbers are resolved only when the
+	// category includes residential data.
+	for _, c := range []struct {
+		category      model.Category
+		wantLevel     model.MatchLevel
+		wantMatched   string
+		wantUnmatched []string
+	}{
+		{model.CategoryBasic, model.MatchLevelMachiazaDetail, "熊本県熊本市西区上熊本１丁目", []string{"2-6"}},
+		{model.CategoryAll, model.MatchLevelResidentialDetail, "熊本県熊本市西区上熊本１丁目2-6", nil},
+	} {
 		tests = append(tests, normalizeTestCase{
-			// lg_code=431036 machiaza_id=0009001 is 上熊本1丁目 in 熊本市西区,
-			// and the input leaves the ward out.
-			name: "issue408-2 [熊本市上熊本一丁目２番６号] ward left out " + string(category),
+			name: "issue408-2 [熊本市上熊本一丁目２番６号] ward left out " + string(c.category),
 			query: model.MatchQuery{
 				Address:  "熊本市上熊本一丁目２番６号",
-				Category: category,
+				Category: c.category,
 				Pref:     "all",
 				Limit:    1,
 			},
-			wantUnmatchedAddress: []string{},
+			wantMatchLevel:       c.wantLevel,
+			wantMatchedAddress:   c.wantMatched,
+			wantUnmatchedAddress: c.wantUnmatched,
 			wantStructured: map[string]any{
 				FieldPref:    "熊本県",
 				FieldCity:    "熊本市",
