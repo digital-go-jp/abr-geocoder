@@ -25,9 +25,9 @@ func TestIssue513(t *testing.T) {
 		{
 			name:                 "issue513-2 [三重県四日市市堀木１丁目‐２番‐６‐２０８号サニータウン堀木] hyphen after chome before a number written with 号",
 			query:                query("三重県四日市市堀木１丁目‐２番‐６‐２０８号サニータウン堀木"),
-			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "三重県四日市市堀木一丁目",
-			wantUnmatchedAddress: []string{"2-6-208号サニータウン堀木"},
+			wantMatchLevel:       model.MatchLevelResidentialDetail,
+			wantMatchedAddress:   "三重県四日市市堀木一丁目2-6",
+			wantUnmatchedAddress: []string{"-208", "サニータウン堀木"},
 		},
 		{
 			name:                 "issue513-3 [神奈川県横須賀市若松町３丁目１６－サンコリーヌタワー５０５] hyphen after a number the chome has no lot for",

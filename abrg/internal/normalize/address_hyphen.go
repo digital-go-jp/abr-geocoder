@@ -55,8 +55,6 @@ var (
 	banOnly = regexp.MustCompile(`(\d+)番$`)
 	// banBuilding handles: N番+non-address-char -> N
 	banBuilding = regexp.MustCompile(`(\d+)番([^\d` + banKeepChars + `])`)
-	// banHyphenGo handles: N番-M号 -> N-M
-	banHyphenGo = regexp.MustCompile(`(\d+)番-(\d+)号`)
 	// banHyphen handles: N番-M -> N-M (without 号)
 	banHyphen = regexp.MustCompile(`(\d+)番-(\d+)`)
 )
@@ -70,16 +68,15 @@ var (
 	banchiGoTou = regexp.MustCompile(`(\d+)番地(\d+)号棟`)
 	// banchiTou handles: N番地M棟 -> N M棟
 	banchiTou = regexp.MustCompile(`(\d+)番地(\d+)棟`)
-	// banchiGo handles incorrect format: N番地M号 -> N-M (remove 号)
-	banchiGo = regexp.MustCompile(`(\d+)番地(\d+)号`)
+	// banGoSpelling matches the other spellings of N番M号:
+	// N番地M号, N番地のM号, N番地-M号, N番-M号, and each with M-P for M.
+	banGoSpelling = regexp.MustCompile(`(\d+)番(?:地[のノ-]?|-)(\d+(?:-\d+)?)号`)
+	// banNumberEnd matches text that ends in N番.
+	banNumberEnd = regexp.MustCompile(`\d番$`)
 	// banchiNo handles: N番地の/ノM -> N-M
 	banchiNo = regexp.MustCompile(`(\d+)番地[のノ](\d+)`)
 	// banchiNoBuilding handles: N番地の/ノM+building -> N-M building
 	banchiNoBuilding = regexp.MustCompile(`(\d+)番地[のノ](\d+)(` + buildingStart + `)`)
-	// banchiNoGo handles: N番地の/ノM号 -> N-M
-	banchiNoGo = regexp.MustCompile(`(\d+)番地[のノ](\d+)号`)
-	// banchiHyphenGo handles: N番地-M号 -> N-M
-	banchiHyphenGo = regexp.MustCompile(`(\d+)番地-(\d+)号`)
 	// banchiHyphen handles: N番地-M -> N-M (without 号)
 	banchiHyphen = regexp.MustCompile(`(\d+)番地-(\d+)`)
 	// banchiWithHyphenNumeric handles: N番地M-P -> N-M-P
@@ -307,17 +304,14 @@ var roomFloorRules = []ReplaceRule{
 var illegalBanchiRules = []ReplaceRule{
 	{banchiGoTou, "${1} ${2}号棟"}, // N番地M号棟 → N M号棟
 	{banchiTou, "${1} ${2}棟"},    // N番地M棟 → N M棟 (e.g., 1番地1棟301号 → 1 1棟301号)
-	{banchiGo, "${1}-${2}"},      // N番地M号 → N-M (not fully converted)
 }
 
 // banchiRules convert 番地 lot numbers to hyphens.
 var banchiRules = []ReplaceRule{
-	{banchiNoGo, "${1}-${2}"},                  // N番地の/ノM号 → N-M
 	{banchiNoBuilding, "${1}-${2} ${3}"},       // N番地の/ノM+建物名 → N-M 建物名
 	{banchiNo, "${1}-${2}"},                    // N番地の/ノM → N-M
 	{banchiBranchWithNo, "${1}-${2}${3}"},      // N番地の/ノX（枝番1文字） → N-X
 	{banchiBranchEnd, "${1}-${2}"},             // N番地X（枝番1文字・末尾） → N-X
-	{banchiHyphenGo, "${1}-${2}"},              // N番地-M号 → N-M (remove 号)
 	{banchiHyphen, "${1}-${2}"},                // N番地-M → N-M (号なし)
 	{banchiWithHyphenNumeric, "${1}-${2}${3}"}, // N番地M-P → N-M-P
 	{banchiBuilding, "${1}-${2} ${3}"},         // N番地M+建物名 → N-M 建物名
@@ -327,9 +321,8 @@ var banchiRules = []ReplaceRule{
 	{banchiSingleNotEnd, "${1} ${2}"},          // N番地（末尾ではない） → N 後続文字
 }
 
-// banHyphenRules convert N番-M forms (e.g., 11番-1004号 → 11-1004, 1番-2 → 1-2).
+// banHyphenRules convert N番-M forms (e.g., 1番-2 → 1-2).
 var banHyphenRules = []ReplaceRule{
-	{banHyphenGo, "${1}-${2}"},
 	{banHyphen, "${1}-${2}"},
 }
 
@@ -354,6 +347,26 @@ var banchoRules = []ReplaceRule{
 	{banchoHyphenBuilding, "${1} ${2}"},    // 番町N-M[building] → 番町N-M [building]
 }
 
+// respellBanGo rewrites the other spellings of N番M号 to N番M号.
+func respellBanGo(s string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range banGoSpelling.FindAllStringSubmatchIndex(s, -1) {
+		// A number that follows another N番 is not a block number, and M号棟 names a building.
+		if banNumberEnd.MatchString(s[:m[0]]) || strings.HasPrefix(s[m[1]:], "棟") {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString(s[m[2]:m[3]] + "番" + s[m[4]:m[5]] + "号")
+		last = m[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 // AddressNumbersToHyphen converts address number patterns (番地, 番, 号) to hyphenated format.
 func AddressNumbersToHyphen(s string) (string, bool) {
 	original := s
@@ -368,9 +381,14 @@ func AddressNumbersToHyphen(s string) (string, bool) {
 		return s, false
 	}
 
+	// N番地M号 and its variants are N番M号 in another spelling, so they take the rules of N番M号.
+	if strings.Contains(s, "番") && strings.Contains(s, "号") {
+		s = respellBanGo(s)
+	}
+
 	// N番M with a 号 or 棟 suffix is handled by the dedicated rules below, so
-	// the plain N番M rules must not fire. Decided on the untouched input,
-	// before any phase can rewrite the suffix away.
+	// the plain N番M rules must not fire. Decided before any phase can
+	// rewrite the suffix away.
 	plainBan := !hasBanNumberSuffix(s, "号") && !hasBanNumberSuffix(s, "棟")
 
 	// Phase 1: Preprocess room/floor patterns
