@@ -39,21 +39,20 @@ func matchesPlaceName(placeName *string, searchNumbers string, stripSuffix func(
 	return false
 }
 
-// IsSearchNumbersPartOfPlaceName reports whether searchNumbers represents a place name component.
+// IsSearchNumbersPartOfPlaceName reports whether searchNumbers is the koaza or the oaza_cho of addr.
 func IsSearchNumbersPartOfPlaceName(addr *model.StructuredAddress, searchNumbers string) bool {
 	// Check koaza (小字) - e.g., koaza="三五十" normalized to "3510"
 	if matchesPlaceName(addr.Koaza, searchNumbers, util.StripGoSuffix) {
 		return true
 	}
 	// Check oaza_cho (大字)
-	if matchesPlaceName(addr.OazaCho, searchNumbers, nil) {
-		return true
-	}
-	// Check chome (丁目) - e.g., "3丁目" -> "3"
-	if matchesPlaceName(addr.Chome, searchNumbers, util.StripChomeSuffix) {
-		return true
-	}
-	return false
+	return matchesPlaceName(addr.OazaCho, searchNumbers, nil)
+}
+
+// writesChome reports whether searchAddr holds a chome ("大手町1@:1-1").
+// The numbers after it are block and lot numbers, even when one equals the chome.
+func writesChome(searchAddr string) bool {
+	return strings.Contains(searchAddr, "@")
 }
 
 // adjustSearchAddrForChome removes the chome prefix from searchNumbers if present.
@@ -74,6 +73,8 @@ func adjustSearchAddrForChome(addr *model.StructuredAddress, searchNumbers, sear
 // extractUnmatchedAddress extracts the unmatched parts of the address.
 // It checks if searchNumbers is part of a place name (koaza/oaza_cho/chome) and handles
 // the extraction of remaining unmatched parts accordingly.
+// When searchAddr writes the chome, the numbers are block and lot numbers,
+// so a number equal to the chome is still unmatched.
 func extractUnmatchedAddress(
 	searchNumbers string,
 	addr *model.StructuredAddress,
@@ -88,8 +89,16 @@ func extractUnmatchedAddress(
 			return nil // nil indicates fully matched (JSON null)
 		}
 
+		adjustedSearchAddr := searchAddr
+		if !writesChome(searchAddr) {
+			// With no chome written, the leading number names the chome - e.g., "3丁目" -> "3"
+			if matchesPlaceName(addr.Chome, searchNumbers, util.StripChomeSuffix) {
+				return nil
+			}
+			adjustedSearchAddr = adjustSearchAddrForChome(addr, searchNumbers, searchAddr)
+		}
+
 		// Number not matched to place name - include in unmatched parts
-		adjustedSearchAddr := adjustSearchAddrForChome(addr, searchNumbers, searchAddr)
 		unmatchedParts := unmatched.ExtractUnmatchedParts(unmatched.Addresses{Normalized: normalizedAddr, Matched: matchedAddr, Search: adjustedSearchAddr})
 
 		// Check if koaza is fully matched
@@ -109,7 +118,7 @@ func extractUnmatchedAddress(
 	}
 
 	// No number to match
-	if strings.Contains(searchAddr, "@") {
+	if writesChome(searchAddr) {
 		return unmatched.ExtractUnmatchedParts(unmatched.Addresses{Normalized: normalizedAddr, Matched: matchedAddr, Search: searchAddr})
 	}
 

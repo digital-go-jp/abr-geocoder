@@ -392,12 +392,6 @@ func TestIsSearchNumbersPartOfPlaceName(t *testing.T) {
 			want:          true,
 		},
 		{
-			name:          "chome with 丁目 suffix matches the number",
-			addr:          model.StructuredAddress{Chome: new("3丁目")},
-			searchNumbers: "3",
-			want:          true,
-		},
-		{
 			name:          "no place-name fields set",
 			addr:          model.StructuredAddress{},
 			searchNumbers: "5",
