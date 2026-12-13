@@ -130,6 +130,9 @@ resource "aws_route_table_association" "private" {
 data "aws_region" "current" {}
 
 # VPC Endpoints
+# Only S3 has an endpoint.
+# It carries the cache and the ECR image layers.
+# ECR API, CloudWatch Logs and Secrets Manager are reached through the NAT Gateway.
 
 # S3 Gateway Endpoint
 resource "aws_vpc_endpoint" "s3" {
@@ -140,72 +143,6 @@ resource "aws_vpc_endpoint" "s3" {
 
   tags = {
     Name = "${var.project_name}-vpce-s3"
-  }
-}
-
-# Security Group for VPC Endpoints
-resource "aws_security_group" "vpce" {
-  name_prefix = "${var.project_name}-vpce-"
-  description = "Security group for VPC endpoints"
-  vpc_id      = aws_vpc.main.id
-
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = [var.vpc_cidr]
-  }
-
-  tags = {
-    Name = "${var.project_name}-vpce-sg"
-  }
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-# ECR Docker Endpoint
-resource "aws_vpc_endpoint" "ecr_dkr" {
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.ecr.dkr"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = [aws_subnet.private[0].id]
-  security_group_ids  = [aws_security_group.vpce.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${var.project_name}-vpce-ecr-dkr"
-  }
-}
-
-# ECR API Endpoint
-# Note: Single AZ to reduce cost (~$7.5/month per AZ)
-resource "aws_vpc_endpoint" "ecr_api" {
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.ecr.api"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = [aws_subnet.private[0].id]
-  security_group_ids  = [aws_security_group.vpce.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${var.project_name}-vpce-ecr-api"
-  }
-}
-
-# CloudWatch Logs Endpoint
-# Note: Single AZ to reduce cost (~$7.5/month per AZ)
-resource "aws_vpc_endpoint" "logs" {
-  vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${data.aws_region.current.region}.logs"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = [aws_subnet.private[0].id]
-  security_group_ids  = [aws_security_group.vpce.id]
-  private_dns_enabled = true
-
-  tags = {
-    Name = "${var.project_name}-vpce-logs"
   }
 }
 
@@ -239,7 +176,7 @@ resource "aws_security_group" "ecs" {
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
-    description = "HTTPS (VPC endpoints, NAT Gateway)"
+    description = "HTTPS (S3 endpoint, NAT Gateway)"
   }
 
   egress {
