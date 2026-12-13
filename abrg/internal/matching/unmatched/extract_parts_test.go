@@ -37,6 +37,35 @@ func TestExtractUnmatchedParts(t *testing.T) {
 			want:           []string{"9-1"},
 		},
 		{
+			name:           "Chome written as 丁目 for a town whose chome ends in 丁",
+			normalizedAddr: "大阪府堺市堺区菅原通1丁目2",
+			matchedAddr:    "大阪府堺市堺区菅原通１丁",
+			searchAddr:     "堺市堺区菅原通1@:2",
+			want:           []string{"2"},
+		},
+		{
+			name:           "Kanji chome for a town whose chome ends in 丁",
+			normalizedAddr: "大阪府堺市南区竹城台一丁目2 2棟",
+			matchedAddr:    "大阪府堺市南区竹城台一丁",
+			searchAddr:     "堺市南区竹城台1@:2",
+			want:           []string{"2", "2棟"},
+		},
+		{
+			// The koaza 二丁 takes the 2丁目 of the input, as it takes 2丁.
+			name:           "Koaza ending in the written number and 丁",
+			normalizedAddr: "宮城県登米市豊里町2丁目3",
+			matchedAddr:    "宮城県登米市豊里町二丁",
+			searchAddr:     "登米市豊里町2@:3",
+			want:           []string{"3"},
+		},
+		{
+			name:           "Chome not matched by a town ending in another number and 丁",
+			normalizedAddr: "大阪府堺市堺区菅原通1丁目2",
+			matchedAddr:    "大阪府堺市堺区菅原通１１丁",
+			searchAddr:     "堺市堺区菅原通1@:2",
+			want:           []string{"1丁目2"},
+		},
+		{
 			name:           "No building name",
 			normalizedAddr: "中央区八丁堀四丁目12-7",
 			matchedAddr:    "中央区八丁堀4丁目",
