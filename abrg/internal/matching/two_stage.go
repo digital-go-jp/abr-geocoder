@@ -111,10 +111,12 @@ func (n *Impl) tryTwoStageParcel(ctx context.Context, nctx *normalizeContext) ([
 	// A match that names its chome (菅原通１丁 in 菅原通1丁10番地3) keeps its numbers as they are.
 	parsedSearchAddr := parseSearchAddr(searchAddr)
 	candidates := []parsedAddress{parsedSearchAddr}
-	if adjusted, ok := convertColonToChome(parsedSearchAddr); ok && namesNoChome(basic) {
-		candidates = []parsedAddress{adjusted, parsedSearchAddr}
-		if firstNumberBeforeBan(&nctx.Input) {
-			candidates = []parsedAddress{parsedSearchAddr, adjusted}
+	if namesNoChome(basic) {
+		if adjusted, ok := convertColonToChome(parsedSearchAddr); ok {
+			candidates = []parsedAddress{adjusted, parsedSearchAddr}
+			if firstNumberBeforeBan(&nctx.Input) {
+				candidates = []parsedAddress{parsedSearchAddr, adjusted}
+			}
 		}
 	}
 

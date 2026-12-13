@@ -57,4 +57,4 @@ jobs:
           done
 
       - name: Attach to the release
-        run: gh release upload "$TAG" abr-geocoder.cdx.json abrg-linux-amd64.cdx.json abrdb-linux-amd64.cdx.json --clobber
+        run: gh release upload "$TAG" *.cdx.json --clobber

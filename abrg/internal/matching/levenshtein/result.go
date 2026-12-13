@@ -138,8 +138,10 @@ func sortByScore(s []scored, searchRunes []rune) []model.MatchedResult {
 		if !searchHasSmall && !util.HasSmallKana(s[i].addr) {
 			continue
 		}
+		// A swap brings in an address with the same full-size form, so folded stays valid.
+		folded := util.WithFullSizeKana(s[i].addr)
 		for j := i + 1; j < len(s) && s[j].result.Score == s[i].result.Score; j++ {
-			if s[i].addr != s[j].addr && util.WithFullSizeKana(s[i].addr) == util.WithFullSizeKana(s[j].addr) &&
+			if s[i].addr != s[j].addr && folded == util.WithFullSizeKana(s[j].addr) &&
 				runeDistance(searchRunes, s[j].addr, false) < runeDistance(searchRunes, s[i].addr, false) {
 				s[i], s[j] = s[j], s[i]
 			}

@@ -15,16 +15,12 @@ const mubanchi = "無番地"
 // text after the address and reported as unmatched ahead of any building name.
 // 無番地 after the first space belongs to a building name or a note.
 func splitMubanchi(normalizedAddr string) (string, bool) {
-	addrPart, rest, hasRest := strings.Cut(normalizedAddr, " ")
+	addrPart, _, _ := strings.Cut(normalizedAddr, " ")
 	stripped, ok := strings.CutSuffix(addrPart, mubanchi)
 	if !ok || stripped == "" {
 		return "", false
 	}
-	split := stripped + " " + mubanchi
-	if hasRest {
-		split += " " + rest
-	}
-	return split, true
+	return stripped + " " + normalizedAddr[len(stripped):], true
 }
 
 // tryWithoutMubanchi retries an address whose address part ends in 無番地 with

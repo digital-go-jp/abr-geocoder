@@ -264,7 +264,7 @@ func queryAddressResults(ctx context.Context, repo basicFinder, address, prefCod
 
 	// A machiaza where 住居表示実施/非実施 coexist has one row per flag in ABR, so
 	// which side the address belongs to is unknown at machiaza level, so the flag
-	// is reported as null (issue #262).
+	// is reported as null.
 	for i := range results {
 		if results[i].IDs.LgCode != nil && results[i].IDs.MachiazaID != nil &&
 			ambiguousFlg[*results[i].IDs.LgCode+*results[i].IDs.MachiazaID] {
@@ -298,7 +298,7 @@ func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.Ma
 			return nil, err
 		}
 	}
-	if len(holders) == 0 && top[0].Machiaza.ParcelCount == 0 && top[0].Machiaza.RsdtdspCount == 0 {
+	if len(holders) == 0 && !holdsNumbers(top[0]) {
 		holders, err = bestLotHolders(ctx, repo, all, lot.category, num1, num2)
 		if err != nil {
 			return nil, err
@@ -310,6 +310,11 @@ func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.Ma
 	return levenshtein.TopByJaccardAsWritten(holders, originalAddr)[:1], nil
 }
 
+// holdsNumbers reports whether r's machiaza holds parcels or residences.
+func holdsNumbers(r model.MatchedResult) bool {
+	return r.Machiaza.ParcelCount > 0 || r.Machiaza.RsdtdspCount > 0
+}
+
 // asWritten returns the one of top that no lot tells apart.
 // When several machiaza of top hold numbers, they are separate areas,
 // and the one spelled as originalAddr with 大字 and 字 is returned.
@@ -317,7 +322,7 @@ func selectHoldingLot(ctx context.Context, repo basicFinder, all, top []model.Ma
 func asWritten(top []model.MatchedResult, originalAddr string) []model.MatchedResult {
 	var numbered []model.MatchedResult
 	for i := range top {
-		if top[i].Machiaza.ParcelCount > 0 || top[i].Machiaza.RsdtdspCount > 0 {
+		if holdsNumbers(top[i]) {
 			numbered = append(numbered, top[i])
 		}
 	}

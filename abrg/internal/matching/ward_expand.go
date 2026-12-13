@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/digital-go-jp/abr-geocoder/abrg/internal/cache"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matchlevel"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/transform"
@@ -40,19 +39,14 @@ func (n *Impl) tryWardExpansion(
 	// spellings of 保土ケ谷区 all reach it.
 	wardKey, _ := transform.TextForDB(ward)
 	// A prefecture given in the query leaves only its own cities.
-	var candidates []cache.WardCandidate
+	var addrs []string
 	for _, c := range n.wardCandidates[wardKey] {
 		if model.InPref(c.PrefCode, query.Pref) {
-			candidates = append(candidates, c)
+			addrs = append(addrs, c.CityWard+normalizedAddr[len(ward):])
 		}
 	}
-	if len(candidates) == 0 {
+	if len(addrs) == 0 {
 		return nil, nil
-	}
-
-	addrs := make([]string, len(candidates))
-	for i, c := range candidates {
-		addrs[i] = c.CityWard + normalizedAddr[len(ward):]
 	}
 
 	// Only a candidate whose machiaza is absent reaches the Levenshtein search,

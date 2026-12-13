@@ -281,8 +281,7 @@ func machiazaKey(basic *model.MatchedResult) (lgCode, machiazaID string, ok bool
 // A residential match is by definition in the 住居表示実施 part of the machiaza,
 // so the flag is always 1.
 // Inheriting it from basicResults would report the base machiaza's flag,
-// which in mixed rsdtdsp/parcel areas is 0 or ambiguous (one row per flag)
-// (issue #262).
+// which in mixed rsdtdsp/parcel areas is 0 or ambiguous (one row per flag).
 func applyRsdtAddrFlg(result, basic *model.MatchedResult, category model.Category) {
 	if result.IDs.RsdtAddrFlg != nil {
 		return

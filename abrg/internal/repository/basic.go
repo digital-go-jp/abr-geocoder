@@ -97,7 +97,7 @@ type MachiazaRow struct {
 // It returns nil when the cache has no such machiaza.
 func (r *DB) MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*MachiazaRow, error) {
 	var count sql.NullInt64
-	var flg sql.NullString
+	var flg sql.Null[string]
 	err := r.db.QueryRowContext(ctx,
 		`SELECT max(parcel_count),
 			CASE WHEN min(rsdt_addr_flg) = max(rsdt_addr_flg) THEN CAST(min(rsdt_addr_flg) AS VARCHAR) END
@@ -110,11 +110,7 @@ func (r *DB) MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*Machi
 	if !count.Valid {
 		return nil, nil
 	}
-	row := &MachiazaRow{ParcelCount: int(count.Int64)}
-	if flg.Valid {
-		row.RsdtAddrFlg = &flg.String
-	}
-	return row, nil
+	return &MachiazaRow{ParcelCount: int(count.Int64), RsdtAddrFlg: scanOpt(flg)}, nil
 }
 
 // narrowASCII returns s with full-width ASCII narrowed.

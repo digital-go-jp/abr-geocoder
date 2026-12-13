@@ -130,7 +130,7 @@ func writtenChomeTown(searchAddr string, numberChome *repository.BasicResult) st
 		return ""
 	}
 	town, _, _ := strings.Cut(numberChome.NormalizedAddress, "@")
-	town = strings.TrimRight(town, "0123456789")
+	town = strings.TrimSuffix(town, util.ExtractChomeDigits(town))
 	if !strings.HasPrefix(searchAddr, town) {
 		return ""
 	}
