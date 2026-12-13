@@ -182,10 +182,9 @@ func extractUnmatchedWithColonAt(originalAddr, standardizedAddrPart, matchedAddr
 	afterAt := parts[1]
 
 	if chomeNum != "" {
-		// Check if matchedAddr contains "丁目" - if yes, the chome was matched
-		// This handles both arabic (3丁目) and kanji (三丁目) numerals
-		if strings.Contains(matchedAddr, "丁目") {
-			// Chome was matched (either as "3丁目" or "三丁目")
+		// The chome was matched when matchedAddr contains "丁目" (3丁目, 三丁目)
+		// or ends with the written chome and "丁" (１丁).
+		if strings.Contains(matchedAddr, "丁目") || endsWithCho(matchedAddr, chomeNum) {
 			// Include the part after @ (e.g., "渡辺") if it's not empty, not just numbers,
 			// AND not already matched (not in matchedAddr)
 			// e.g., "久太郎町4@渡辺:3" -> "渡辺3" (渡辺 is not in matchedAddr)
@@ -229,6 +228,17 @@ func extractUnmatchedWithColonAt(originalAddr, standardizedAddrPart, matchedAddr
 		return afterColon
 	}
 	return matchedAddr
+}
+
+// endsWithCho reports whether matchedAddr ends with the chome chomeNum written with "丁" and no "目".
+// Towns in 堺市 name their chome this way ("菅原通１丁", "竹城台一丁").
+func endsWithCho(matchedAddr, chomeNum string) bool {
+	if !strings.HasSuffix(matchedAddr, "丁") {
+		return false
+	}
+	normalized, _ := transform.TextForDB(matchedAddr)
+	town, found := strings.CutSuffix(normalized, "丁")
+	return found && util.ExtractChomeDigits(town) == chomeNum
 }
 
 // extractUnmatchedPrefixFromBeforeColon extracts the unmatched portion from beforeColon
