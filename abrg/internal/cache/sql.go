@@ -15,7 +15,12 @@ import (
 //
 // The category tables have no indexes. Their rows are ordered by lg_code and
 // machiaza_id, which lets DuckDB skip row groups when filtering by those columns
-// or by the lon / lat range of a reverse search.
+// or by the lon / lat range of a reverse search. cache_machiaza is ordered the
+// same way for its searches narrowed to a city or prefecture.
+//
+// The ids, which ABR writes as zero-padded digits, are stored as integers.
+// A row group holds up to tens of thousands of distinct ids, and filtering or
+// fetching them as strings goes through a dictionary of that size.
 //
 // Coordinates are FLOAT, the type abrdb imports them as by default.
 
@@ -40,8 +45,8 @@ oaza_has_chome AS (
 INSERT INTO cache_machiaza (pref_code, lg_code, machiaza_id, rsdt_addr_flg, pref, county, city, ward, kyoto_st, oaza_cho, chome, koaza, machiaza_dist, wake_num_flg, normalized_address, has_chome, parcel_count, rsdtdsp_count, lon, lat)
 SELECT
 	CAST(SUBSTR(t.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-	t.lg_code,
-	t.machiaza_id,
+	t.lg_code::INTEGER,
+	t.machiaza_id::INTEGER,
 	t.rsdt_addr_flg::SMALLINT,
 	p.pref,
 	c.county,
@@ -70,9 +75,10 @@ SELECT
 FROM pg.public.mt_pref_unified p
 JOIN pg.public.mt_city_unified c ON SUBSTR(p.lg_code, 1, 2) = SUBSTR(c.lg_code, 1, 2)
 JOIN pg.public.mt_town_unified t ON c.lg_code = t.lg_code
-LEFT JOIN parcel_cnt pc ON pc.lg_code = t.lg_code AND pc.machiaza_id = t.machiaza_id
-LEFT JOIN rsdt_cnt rc ON rc.lg_code = t.lg_code AND rc.machiaza_id = t.machiaza_id
+LEFT JOIN parcel_cnt pc ON pc.lg_code = t.lg_code::INTEGER AND pc.machiaza_id = t.machiaza_id::INTEGER
+LEFT JOIN rsdt_cnt rc ON rc.lg_code = t.lg_code::INTEGER AND rc.machiaza_id = t.machiaza_id::INTEGER
 LEFT JOIN oaza_has_chome oh ON oh.lg_code = t.lg_code AND oh.oaza_cho = t.oaza_cho
+ORDER BY t.lg_code, t.machiaza_id, t.rsdt_addr_flg
 `
 
 // machiazaCountCTE returns the aggregation CTE body counting rows of a
@@ -81,7 +87,7 @@ LEFT JOIN oaza_has_chome oh ON oh.lg_code = t.lg_code AND oh.oaza_cho = t.oaza_c
 // COALESCE stores 0).
 func machiazaCountCTE(table, countCol string, exists bool) string {
 	if !exists {
-		return fmt.Sprintf("SELECT NULL::VARCHAR AS lg_code, NULL::VARCHAR AS machiaza_id, NULL::INTEGER AS %s WHERE FALSE", countCol)
+		return fmt.Sprintf("SELECT NULL::INTEGER AS lg_code, NULL::INTEGER AS machiaza_id, NULL::INTEGER AS %s WHERE FALSE", countCol)
 	}
 	return fmt.Sprintf(`SELECT lg_code, machiaza_id, COUNT(*)::INTEGER AS %s
 	FROM %s
@@ -103,7 +109,7 @@ const insertCitySQLTemplate = `
 INSERT INTO cache_city (pref_code, lg_code, pref, county, city, ward, normalized_address, lon, lat)
 SELECT
 	CAST(SUBSTR(c.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-	c.lg_code,
+	c.lg_code::INTEGER,
 	p.pref,
 	c.county,
 	c.city,
@@ -120,7 +126,7 @@ const insertPrefSQLTemplate = `
 INSERT INTO cache_pref (pref_code, lg_code, pref, normalized_address, lon, lat)
 SELECT
 	CAST(SUBSTR(p.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-	p.lg_code,
+	p.lg_code::INTEGER,
 	p.pref,
 	{{normalized_address}} AS normalized_address,
 	CAST(p.rep_lon AS FLOAT) AS lon,
@@ -141,11 +147,11 @@ SELECT * FROM (
 	-- Block only data
 	SELECT
 		CAST(SUBSTR(b.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-		b.lg_code,
-		b.machiaza_id,
-		b.blk_id,
-		NULL AS rsdt_id,
-		NULL AS rsdt2_id,
+		b.lg_code::INTEGER AS lg_code,
+		b.machiaza_id::INTEGER AS machiaza_id,
+		b.blk_id::SMALLINT AS blk_id,
+		NULL::SMALLINT AS rsdt_id,
+		NULL::INTEGER AS rsdt2_id,
 		b.blk_num,
 		NULL AS rsdt_num,
 		NULL AS rsdt_num2,
@@ -160,11 +166,11 @@ SELECT * FROM (
 	-- Block + Residential inner join data
 	SELECT
 		CAST(SUBSTR(r.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-		r.lg_code,
-		r.machiaza_id,
-		r.blk_id,
-		r.rsdt_id,
-		r.rsdt2_id,
+		r.lg_code::INTEGER,
+		r.machiaza_id::INTEGER,
+		r.blk_id::SMALLINT,
+		r.rsdt_id::SMALLINT,
+		r.rsdt2_id::INTEGER,
 		b.blk_num,
 		r.rsdt_num,
 		r.rsdt_num2,
@@ -188,9 +194,9 @@ var createParcelSQL = fmt.Sprintf(`
 CREATE OR REPLACE TABLE cache_parcel AS
 SELECT
 	CAST(SUBSTR(prc.lg_code, 1, 2) AS SMALLINT) AS pref_code,
-	prc.lg_code,
-	prc.machiaza_id,
-	prc.prc_id,
+	prc.lg_code::INTEGER AS lg_code,
+	prc.machiaza_id::INTEGER AS machiaza_id,
+	prc.prc_id::BIGINT AS prc_id,
 	%s AS prc_num1,
 	%s AS prc_num2,
 	%s AS prc_num3,

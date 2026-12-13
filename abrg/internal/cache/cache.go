@@ -343,9 +343,9 @@ type ChiwariOaza struct {
 // An oaza that has them both with and without 第 is listed once for each.
 func (c *DuckDBCache) buildChiwariOazas(ctx context.Context) error {
 	query := `
-		SELECT DISTINCT lg_code, oaza_cho, koaza LIKE '第%'
+		SELECT DISTINCT printf('%06d', lg_code), oaza_cho, koaza LIKE '第%'
 		FROM cache_machiaza
-		WHERE lg_code LIKE '03%' AND oaza_cho IS NOT NULL AND regexp_matches(koaza, '^第?[０-９]+地割$')
+		WHERE pref_code = 3 AND oaza_cho IS NOT NULL AND regexp_matches(koaza, '^第?[０-９]+地割$')
 	`
 
 	rows, err := c.db.QueryContext(ctx, query)
@@ -429,7 +429,7 @@ func normalizeKeys(raw map[string]string) map[string]string {
 // (e.g. "池田町") are left out.
 func (c *DuckDBCache) buildCityWardLgCodes(ctx context.Context) error {
 	query := `
-		SELECT city_ward, ANY_VALUE(county_city_ward) as county_city_ward, ANY_VALUE(lg_code) as lg_code
+		SELECT city_ward, ANY_VALUE(county_city_ward) as county_city_ward, printf('%06d', ANY_VALUE(lg_code)) as lg_code
 		FROM (
 			SELECT
 				city || COALESCE(ward, '') as city_ward,

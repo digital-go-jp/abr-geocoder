@@ -68,7 +68,7 @@ func queryOne[T any](ctx context.Context, db *stmtCache, query string, args []an
 // prefecture level, with that level.
 func (r *DB) Coordinates(ctx context.Context, lgCode, machiazaID string) ([]float64, model.MatchLevel) {
 	if machiazaID != "" {
-		if coords, ok := r.queryCoordinates(ctx, "cache_machiaza", "lg_code = ? AND machiaza_id = ?", lgCode, machiazaID); ok {
+		if coords, ok := r.queryCoordinates(ctx, "cache_machiaza", "lg_code = ? AND machiaza_id = ?", idArg(lgCode), idArg(machiazaID)); ok {
 			return coords, matchlevel.DetermineMatchLevel(&model.IDs{
 				LgCode:     &lgCode,
 				MachiazaID: &machiazaID,
@@ -76,7 +76,7 @@ func (r *DB) Coordinates(ctx context.Context, lgCode, machiazaID string) ([]floa
 		}
 	}
 
-	if coords, ok := r.queryCoordinates(ctx, "cache_city", "lg_code = ?", lgCode); ok {
+	if coords, ok := r.queryCoordinates(ctx, "cache_city", "lg_code = ?", idArg(lgCode)); ok {
 		return coords, model.MatchLevelCity
 	}
 

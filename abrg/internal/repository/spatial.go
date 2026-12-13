@@ -65,7 +65,7 @@ func (r *DB) FindNearestBasic(ctx context.Context, params SpatialParams) ([]Reve
 // ABR stores as one row per rsdt_addr_flg because 住居表示実施/非実施 coexist.
 func loadMixedMachiaza(ctx context.Context, db *stmtCache) (map[string]struct{}, error) {
 	keys, err := queryRows(ctx, db,
-		"SELECT lg_code || machiaza_id FROM cache_machiaza GROUP BY lg_code, machiaza_id HAVING count(DISTINCT rsdt_addr_flg) > 1",
+		"SELECT printf('%06d%07d', lg_code, machiaza_id) FROM cache_machiaza GROUP BY lg_code, machiaza_id HAVING count(DISTINCT rsdt_addr_flg) > 1",
 		nil, 0, func(rows *sql.Rows) (string, error) {
 			var k string
 			return k, rows.Scan(&k)
@@ -210,7 +210,7 @@ type reverseBaseScan struct {
 	pref, county, city, ward       sql.Null[string]
 	kyotoSt, oazaCho, chome, koaza sql.Null[string]
 	machiazaDist, rsdtAddrFlg      sql.Null[string]
-	lgCode, machiazaID             sql.Null[string]
+	lgCode, machiazaID             sql.Null[int64]
 	lon, lat, distance             float64
 }
 
@@ -236,8 +236,8 @@ func (v *reverseBaseScan) build() ReverseBaseFields {
 		Koaza:        scanOpt(v.koaza),
 		MachiazaDist: scanOpt(v.machiazaDist),
 		RsdtAddrFlg:  scanOpt(v.rsdtAddrFlg),
-		LgCode:       scanStr(v.lgCode),
-		MachiazaID:   scanStr(v.machiazaID),
+		LgCode:       scanStr(padID(v.lgCode, model.LgCodeLength)),
+		MachiazaID:   scanStr(padID(v.machiazaID, model.MachiazaIDLength)),
 		Lon:          v.lon,
 		Lat:          v.lat,
 		Distance:     v.distance,
@@ -257,7 +257,8 @@ func scanBasicResult(rows *sql.Rows) (ReverseBaseFields, error) {
 
 func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 	var v reverseBaseScan
-	var blkID, rsdtID, rsdt2ID, blkNum, rsdtNum, rsdtNum2 sql.Null[string]
+	var blkID, rsdtID, rsdt2ID sql.Null[int64]
+	var blkNum, rsdtNum, rsdtNum2 sql.Null[string]
 	dest := make([]any, 0, 21)
 	dest = v.appendAddrPtrs(dest)
 	dest = append(dest, &blkID, &rsdtID, &rsdt2ID, &blkNum, &rsdtNum, &rsdtNum2)
@@ -267,9 +268,9 @@ func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 	}
 	return ReverseResidentialResult{
 		ReverseBaseFields: v.build(),
-		BlkID:             scanOpt(blkID),
-		RsdtID:            scanOpt(rsdtID),
-		Rsdt2ID:           scanOpt(rsdt2ID),
+		BlkID:             scanOpt(padID(blkID, 3)),
+		RsdtID:            scanOpt(padID(rsdtID, 3)),
+		Rsdt2ID:           scanOpt(padID(rsdt2ID, 5)),
 		BlkNum:            scanOpt(blkNum),
 		RsdtNum:           scanOpt(rsdtNum),
 		RsdtNum2:          scanOpt(rsdtNum2),
@@ -278,7 +279,8 @@ func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 
 func scanParcelResult(rows *sql.Rows) (ReverseParcelResult, error) {
 	var v reverseBaseScan
-	var prcID, prcNum1, prcNum2, prcNum3 sql.Null[string]
+	var prcID sql.Null[int64]
+	var prcNum1, prcNum2, prcNum3 sql.Null[string]
 	dest := make([]any, 0, 19)
 	dest = v.appendAddrPtrs(dest)
 	dest = append(dest, &prcID, &prcNum1, &prcNum2, &prcNum3)
@@ -288,7 +290,7 @@ func scanParcelResult(rows *sql.Rows) (ReverseParcelResult, error) {
 	}
 	return ReverseParcelResult{
 		ReverseBaseFields: v.build(),
-		PrcID:             scanOpt(prcID),
+		PrcID:             scanOpt(padID(prcID, 15)),
 		PrcNum1:           scanOpt(prcNum1),
 		PrcNum2:           scanOpt(prcNum2),
 		PrcNum3:           scanOpt(prcNum3),

@@ -23,11 +23,11 @@ const (
 const createCategoryTablesSQL = `
 CREATE TABLE cache_rsdtdsp (
 	pref_code SMALLINT,
-	lg_code CHAR(6),
-	machiaza_id CHAR(7),
-	blk_id CHAR(3),
-	rsdt_id CHAR(3),
-	rsdt2_id CHAR(5),
+	lg_code INTEGER,
+	machiaza_id INTEGER,
+	blk_id SMALLINT,
+	rsdt_id SMALLINT,
+	rsdt2_id INTEGER,
 	blk_num VARCHAR,
 	rsdt_num VARCHAR,
 	rsdt_num2 VARCHAR,
@@ -36,9 +36,9 @@ CREATE TABLE cache_rsdtdsp (
 );
 CREATE TABLE cache_parcel (
 	pref_code SMALLINT,
-	lg_code CHAR(6),
-	machiaza_id CHAR(7),
-	prc_id CHAR(15),
+	lg_code INTEGER,
+	machiaza_id INTEGER,
+	prc_id BIGINT,
 	prc_num1 VARCHAR,
 	prc_num2 VARCHAR,
 	prc_num3 VARCHAR,
@@ -89,9 +89,9 @@ func newFixtureRepo(t *testing.T) *DB {
 		`INSERT INTO cache_parcel
 			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, prc_num2, prc_num3, lon, lat)
 		 VALUES
-			(13, '131016', '0001000', '000000010', '10', NULL, NULL, 139.7351, 35.6814),
-			(13, '131016', '0001000', '000000010000002', '10', '2', NULL, 139.7352, 35.6814),
-			(13, '131016', '0001000', '000000010000002000003', '10', '2', '3', 139.7353, 35.6814)`,
+			(13, '131016', '0001000', '000000000000010', '10', NULL, NULL, 139.7351, 35.6814),
+			(13, '131016', '0001000', '000001000000200', '10', '2', NULL, 139.7352, 35.6814),
+			(13, '131016', '0001000', '000001000020003', '10', '2', '3', 139.7353, 35.6814)`,
 	}
 	for _, stmt := range fixtures {
 		if _, err := db.ExecContext(ctx, stmt); err != nil {
@@ -204,8 +204,8 @@ func TestFindParcelExact_Fixture(t *testing.T) {
 		if result == nil {
 			t.Fatal("FindParcelExact() = nil, want prc_num1-only row")
 		}
-		if strVal(result.PrcID) != "000000010" || strVal(result.PrcNum1) != "10" {
-			t.Errorf("PrcID/PrcNum1 = %s/%s, want 000000010/10", strVal(result.PrcID), strVal(result.PrcNum1))
+		if strVal(result.PrcID) != "000000000000010" || strVal(result.PrcNum1) != "10" {
+			t.Errorf("PrcID/PrcNum1 = %s/%s, want 000000000000010/10", strVal(result.PrcID), strVal(result.PrcNum1))
 		}
 		if result.PrcNum2 != nil || result.PrcNum3 != nil {
 			t.Errorf("PrcNum2/PrcNum3 = %s/%s, want nil", strVal(result.PrcNum2), strVal(result.PrcNum3))
@@ -434,7 +434,7 @@ func TestFindNearest_MixedRsdtAddrFlg(t *testing.T) {
 		 VALUES (13, '131016', '0002000', '001', '001', '1', '1', 139.8000, 35.7000)`,
 		`INSERT INTO cache_parcel
 			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, lon, lat)
-		 VALUES (13, '131016', '0002000', '000000001', '1', 139.8000, 35.7000)`,
+		 VALUES (13, '131016', '0002000', '000000000000001', '1', 139.8000, 35.7000)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := repo.db.ExecContext(ctx, stmt); err != nil {

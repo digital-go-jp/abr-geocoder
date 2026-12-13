@@ -18,7 +18,7 @@ func (r *DB) FindCityByAddress(ctx context.Context, p CitySearchParams) (*CityRe
 		query = `SELECT lg_code, pref, county, city, ward,
 			` + coordColumns + `
 			FROM cache_city WHERE lg_code = ? LIMIT 1`
-		args = []any{p.LgCode}
+		args = []any{idArg(p.LgCode)}
 	} else {
 		query = `SELECT lg_code, pref, county, city, ward,
 			` + coordColumns + `
@@ -111,9 +111,9 @@ func (r *DB) FindCandidateLgCodes(ctx context.Context, p CityFuzzyParams) ([]str
 
 	results, err := queryRows(ctx, r.db, query, args, maxCandidateLgCodes,
 		func(rows *sql.Rows) (string, error) {
-			var lgCode string
+			var lgCode sql.Null[int64]
 			err := rows.Scan(&lgCode)
-			return lgCode, err
+			return scanStr(padID(lgCode, model.LgCodeLength)), err
 		})
 	if err != nil {
 		return nil, fmt.Errorf("find candidate lg_codes %q: %w", p.CityPart, err)
@@ -126,8 +126,10 @@ func (r *DB) FindPrefecture(ctx context.Context, prefCode string) (*PrefectureRe
 	query := `SELECT lg_code, pref FROM cache_pref WHERE pref_code = ? LIMIT 1`
 
 	result, err := queryOne(ctx, r.db, query, []any{prefCode}, func(row *sql.Row) (PrefectureResult, error) {
+		var lgCode sql.Null[int64]
 		var pr PrefectureResult
-		err := row.Scan(&pr.LgCode, &pr.PrefName)
+		err := row.Scan(&lgCode, &pr.PrefName)
+		pr.LgCode = scanStr(padID(lgCode, model.LgCodeLength))
 		return pr, err
 	})
 	if err != nil {
@@ -168,7 +170,8 @@ func scanCityFuzzy(row *sql.Row) (CityResult, error) {
 // and any further selected columns into extra.
 func scanCityColumns(row *sql.Row, extra ...any) (CityResult, error) {
 	var (
-		lgCode, prefName   sql.Null[string]
+		lgCode             sql.Null[int64]
+		prefName           sql.Null[string]
 		county, city, ward sql.Null[string]
 	)
 	dest := append([]any{&lgCode, &prefName, &county, &city, &ward}, extra...)
@@ -176,7 +179,7 @@ func scanCityColumns(row *sql.Row, extra ...any) (CityResult, error) {
 		return CityResult{}, err
 	}
 	return CityResult{
-		LgCode: scanStr(lgCode),
+		LgCode: scanStr(padID(lgCode, model.LgCodeLength)),
 		Pref:   scanStr(prefName),
 		County: scanOpt(county),
 		City:   scanStr(city),
