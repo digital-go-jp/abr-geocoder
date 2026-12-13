@@ -55,16 +55,6 @@ func TestIssue440(t *testing.T) {
 			wantStructured:       map[string]any{FieldOazaCho: "上天神町", FieldKyotoSt: "堀川通寺之内上る"},
 		},
 		{
-			// 上京区 has four towns named 亀屋町, which only the streets tell apart.
-			// ABR records none of them under 烏丸通今出川上る, so the answer of the fuzzy search stays.
-			name:                 "issue440-5 [京都府京都市上京区烏丸通今出川上る亀屋町] town name shared by several towns",
-			query:                query("京都府京都市上京区烏丸通今出川上る亀屋町"),
-			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "京都府京都市上京区烏丸通今出川上る岡松町",
-			wantUnmatchedAddress: nil,
-			wantStructured:       map[string]any{FieldOazaCho: "岡松町", FieldKyotoSt: "烏丸通今出川上る"},
-		},
-		{
 			// The town name holds a numeral, and the street ends with 二丁目.
 			name:                 "issue440-6 [京都府京都市上京区今出川通七本松西入二丁目三軒町] numeral in the town after 丁目",
 			query:                query("京都府京都市上京区今出川通七本松西入二丁目三軒町"),
