@@ -74,7 +74,7 @@ func compareNullLast(a, b *string) int {
 func (r *DB) ChomeName(ctx context.Context, lgCode, machiazaID string) (*string, error) {
 	chome, err := queryOne(ctx, r.db,
 		"SELECT chome FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ? AND chome IS NOT NULL LIMIT 1",
-		[]any{lgCode, machiazaID},
+		[]any{idArg(lgCode), idArg(machiazaID)},
 		func(row *sql.Row) (string, error) {
 			var chome string
 			return chome, row.Scan(&chome)
@@ -102,7 +102,7 @@ func (r *DB) MachiazaRow(ctx context.Context, lgCode, machiazaID string) (*Machi
 		`SELECT max(parcel_count),
 			CASE WHEN min(rsdt_addr_flg) = max(rsdt_addr_flg) THEN CAST(min(rsdt_addr_flg) AS VARCHAR) END
 		FROM cache_machiaza WHERE lg_code = ? AND machiaza_id = ?`,
-		lgCode, machiazaID,
+		idArg(lgCode), idArg(machiazaID),
 	).Scan(&count, &flg)
 	if err != nil {
 		return nil, fmt.Errorf("machiaza row lgCode=%q machiazaID=%q: %w", lgCode, machiazaID, err)
@@ -133,14 +133,15 @@ func narrowASCII(s *string) *string {
 // scanBasicResultRow scans a row matching basicColumns into a BasicResult.
 func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	var (
-		stdAddr, lgCode, machiazaID sql.Null[string]
-		rsdtAddrFlg, pref, county   sql.Null[string]
-		city, ward, kyotoSt         sql.Null[string]
-		oazaCho, chome, koaza       sql.Null[string]
-		machiazaDist                sql.Null[string]
-		hasChome                    sql.NullBool
-		parcelCount, rsdtdspCount   sql.NullInt64
-		lon, lat                    sql.Null[float64]
+		stdAddr                   sql.Null[string]
+		lgCode, machiazaID        sql.Null[int64]
+		rsdtAddrFlg, pref, county sql.Null[string]
+		city, ward, kyotoSt       sql.Null[string]
+		oazaCho, chome, koaza     sql.Null[string]
+		machiazaDist              sql.Null[string]
+		hasChome                  sql.NullBool
+		parcelCount, rsdtdspCount sql.NullInt64
+		lon, lat                  sql.Null[float64]
 	)
 	if err := rows.Scan(
 		&stdAddr, &lgCode, &machiazaID, &rsdtAddrFlg,
@@ -159,8 +160,8 @@ func scanBasicResultRow(rows *sql.Rows) (BasicResult, error) {
 	}
 	return BasicResult{
 		NormalizedAddress: scanStr(stdAddr),
-		LgCode:            scanStr(lgCode),
-		MachiazaID:        scanStr(machiazaID),
+		LgCode:            scanStr(padID(lgCode, model.LgCodeLength)),
+		MachiazaID:        scanStr(padID(machiazaID, model.MachiazaIDLength)),
 		RsdtAddrFlg:       scanOpt(rsdtAddrFlg),
 		Pref:              scanStr(pref),
 		County:            scanOpt(county),
@@ -206,10 +207,10 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 	if p.MachiazaID != "" && p.LgCode != "" {
 		if p.MachiazaID == model.UnknownMachiazaID {
 			query += " AND lg_code = ?"
-			args = append(args, p.LgCode)
+			args = append(args, idArg(p.LgCode))
 		} else {
-			query += " AND lg_code = ? AND substr(machiaza_id, 1, 4) = substr(?, 1, 4)"
-			args = append(args, p.LgCode, p.MachiazaID)
+			query += " AND lg_code = ? AND machiaza_id // 1000 = ? // 1000"
+			args = append(args, idArg(p.LgCode), idArg(p.MachiazaID))
 			if chomeFilter, chomeArg := extractChomeFilter(p.SearchAddr); chomeFilter != "" {
 				query += chomeFilter
 				args = append(args, chomeArg)
@@ -217,7 +218,7 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 		}
 	} else if p.LgCode != "" {
 		query += " AND lg_code = ?"
-		args = append(args, p.LgCode)
+		args = append(args, idArg(p.LgCode))
 	} else if p.PrefCode != "" && p.PrefCode != model.All {
 		query += " AND pref_code = ?"
 		args = append(args, p.PrefCode)
@@ -231,7 +232,7 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 		query += " AND lg_code IN (SELECT lg_code FROM cache_city WHERE lg_code IN (?" +
 			strings.Repeat(", ?", len(p.LgCodes)-1) + "))"
 		for _, lgCode := range p.LgCodes {
-			args = append(args, lgCode)
+			args = append(args, idArg(lgCode))
 		}
 	}
 
@@ -247,21 +248,21 @@ func (r *DB) FindBasicByLevenshtein(ctx context.Context, p LevenshteinParams) ([
 }
 
 // extractChomeFilter returns a clause and its argument matching the chome given
-// by the digits before "@:", as in "久保田1@:23", or empty strings if there is none.
-func extractChomeFilter(searchAddr string) (string, string) {
+// by the digits before "@:", as in "久保田1@:23", or an empty clause if there is none.
+func extractChomeFilter(searchAddr string) (string, int) {
 	idx := strings.Index(searchAddr, "@:")
 	if idx <= 0 {
-		return "", ""
+		return "", 0
 	}
 	digits := util.ExtractChomeDigits(searchAddr[:idx])
 	if digits == "" {
-		return "", ""
+		return "", 0
 	}
 	chomeNum, ok := model.ParseChomeNumber(digits)
 	if !ok {
-		return "", ""
+		return "", 0
 	}
-	return " AND substr(machiaza_id, 5, 3) = ?", fmt.Sprintf("%03d", chomeNum)
+	return " AND machiaza_id % 1000 = ?", chomeNum
 }
 
 // FindBasicByPrefix searches cache_machiaza where the DB address is a prefix of baseAddr.

@@ -13,8 +13,8 @@ func TestLoadSchema(t *testing.T) {
 		t.Fatalf("loadSchema() error = %v", err)
 	}
 
-	if schema.Version != 4 {
-		t.Errorf("schema.Version = %d, want 4", schema.Version)
+	if schema.Version != 5 {
+		t.Errorf("schema.Version = %d, want 5", schema.Version)
 	}
 
 	expectedTables := []string{"cache_machiaza", "cache_city", "cache_pref", "cache_config"}
