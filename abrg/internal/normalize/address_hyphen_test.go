@@ -1042,6 +1042,12 @@ func TestAddSpaceAfterNumberBeforeJapanese(t *testing.T) {
 		// Field measurement koaza patterns (Nの坪, Nノ坪)
 		// Issue #63: Don't add space before の坪/ノ坪
 		{
+			name:     "numbered koaza - 2の部 (should not add space between 2 and の部)",
+			input:    "小川2の部1",
+			expected: "小川2の部1",
+			changed:  false,
+		},
+		{
 			name:     "field measurement koaza - 8の坪 (should not add space between 8 and の坪)",
 			input:    "千代田町渡瀬8の坪",
 			expected: "千代田町渡瀬8の坪",
