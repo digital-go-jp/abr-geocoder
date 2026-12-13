@@ -268,9 +268,9 @@ func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 	}
 	return ReverseResidentialResult{
 		ReverseBaseFields: v.build(),
-		BlkID:             scanOpt(padID(blkID, 3)),
-		RsdtID:            scanOpt(padID(rsdtID, 3)),
-		Rsdt2ID:           scanOpt(padID(rsdt2ID, 5)),
+		BlkID:             scanOpt(padID(blkID, model.BlkIDLength)),
+		RsdtID:            scanOpt(padID(rsdtID, model.RsdtIDLength)),
+		Rsdt2ID:           scanOpt(padID(rsdt2ID, model.Rsdt2IDLength)),
 		BlkNum:            scanOpt(blkNum),
 		RsdtNum:           scanOpt(rsdtNum),
 		RsdtNum2:          scanOpt(rsdtNum2),
@@ -290,7 +290,7 @@ func scanParcelResult(rows *sql.Rows) (ReverseParcelResult, error) {
 	}
 	return ReverseParcelResult{
 		ReverseBaseFields: v.build(),
-		PrcID:             scanOpt(padID(prcID, 15)),
+		PrcID:             scanOpt(padID(prcID, model.PrcIDLength)),
 		PrcNum1:           scanOpt(prcNum1),
 		PrcNum2:           scanOpt(prcNum2),
 		PrcNum3:           scanOpt(prcNum3),

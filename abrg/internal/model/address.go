@@ -57,6 +57,14 @@ func IsBaseMachiazaID(id string) bool {
 	return len(id) != MachiazaIDLength || id[MachiazaBaseLength:] == BaseMachiazaSuffix
 }
 
+// Lengths of the residence and parcel IDs as ABR writes them, with leading zeros.
+const (
+	BlkIDLength   = 3
+	RsdtIDLength  = 3
+	Rsdt2IDLength = 5
+	PrcIDLength   = 15
+)
+
 // LgCode constants
 // LgCode format: PPCCCX (6 digits, JIS X 0401 + JIS X 0402 + check digit)
 //

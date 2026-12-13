@@ -98,9 +98,9 @@ func (r *DB) scanResidentialBestMatch(ctx context.Context, query string, args []
 	return &ResidentialBestResult{
 		LgCode:     scanOpt(padID(lgCode, model.LgCodeLength)),
 		MachiazaID: scanOpt(padID(machiazaID, model.MachiazaIDLength)),
-		BlkID:      scanOpt(padID(blkID, 3)),
-		RsdtID:     scanOpt(padID(rsdtID, 3)),
-		Rsdt2ID:    scanOpt(padID(rsdt2ID, 5)),
+		BlkID:      scanOpt(padID(blkID, model.BlkIDLength)),
+		RsdtID:     scanOpt(padID(rsdtID, model.RsdtIDLength)),
+		Rsdt2ID:    scanOpt(padID(rsdt2ID, model.Rsdt2IDLength)),
 		BlkNum:     scanOpt(blkNum),
 		RsdtNum:    scanOpt(rsdtNum),
 		RsdtNum2:   scanOpt(rsdtNum2),
@@ -169,7 +169,7 @@ func scanParcelRow(row *sql.Row) (ParcelResult, error) {
 	return ParcelResult{
 		LgCode:     scanOpt(padID(lgCode, model.LgCodeLength)),
 		MachiazaID: scanOpt(padID(machiazaID, model.MachiazaIDLength)),
-		PrcID:      scanOpt(padID(prcID, 15)),
+		PrcID:      scanOpt(padID(prcID, model.PrcIDLength)),
 		PrcNum1:    scanOpt(prcNum1),
 		PrcNum2:    scanOpt(prcNum2),
 		PrcNum3:    scanOpt(prcNum3),

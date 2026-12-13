@@ -42,5 +42,5 @@ func Score(searchAddr, candidate string) float64 {
 // scoreRunes is Score with searchAddr already decoded, so scoring many
 // candidates against one address decodes it only once.
 func scoreRunes(searchRunes []rune, candidate string) float64 {
-	return calculateEditDistanceScore(runeLevenshteinFrom(searchRunes, candidate), len(searchRunes))
+	return calculateEditDistanceScore(runeDistance(searchRunes, candidate, true), len(searchRunes))
 }

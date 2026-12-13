@@ -26,9 +26,10 @@ var writtenChiwariRe = regexp.MustCompile(`(第?)([0-9]+)地割`)
 func chiwariForms(normalizedAddr string) (string, []koazaForm) {
 	addrPart, _, _ := strings.Cut(normalizedAddr, " ")
 	if loc := writtenChiwariRe.FindStringSubmatchIndex(addrPart); loc != nil {
-		other := "第" + normalizedAddr[loc[4]:loc[5]] + "地割"
-		if loc[2] != loc[3] {
-			other = strings.TrimPrefix(other, "第")
+		// The address writes 第 when loc[2] != loc[3], so the other form drops it.
+		other := normalizedAddr[loc[4]:loc[5]] + "地割"
+		if loc[2] == loc[3] {
+			other = "第" + other
 		}
 		head := normalizedAddr[:loc[0]]
 		return head, []koazaForm{{addr: head + other + normalizedAddr[loc[1]:], koaza: other}}

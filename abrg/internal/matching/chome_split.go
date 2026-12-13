@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/digital-go-jp/abr-geocoder/abrg/internal/char"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matchlevel"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/normalize"
@@ -31,7 +30,7 @@ func firstChomeEnd(addrPart string) (int, bool) {
 	if chomeEnd <= 0 {
 		return 0, false
 	}
-	if last, _ := utf8.DecodeLastRuneInString(addrPart[:chomeEnd]); !char.IsASCIIDigit(last) && !util.IsKanjiNumeral(last) {
+	if last, _ := utf8.DecodeLastRuneInString(addrPart[:chomeEnd]); !util.IsAddressNumberRune(last) {
 		return 0, false
 	}
 	return chomeEnd + len(chomeSuffix), true

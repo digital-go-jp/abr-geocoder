@@ -69,36 +69,21 @@ func (n *Impl) normalizeAddress(ctx context.Context, query model.MatchQuery) ([]
 		return nil, err
 	}
 
-	withoutMubanchi, err := n.tryWithoutMubanchi(ctx, query, normalizedAddr, form, results)
-	if err != nil {
-		return nil, err
+	// Each retry runs only when the ones before it found nothing better.
+	retries := []func(context.Context, model.MatchQuery, string, addressForm, []model.MatchedResult) ([]model.MatchedResult, error){
+		n.tryWithoutMubanchi,
+		n.tryNumberedKoazaForms,
+		n.tryChiwariForms,
+		n.tryAfterChomeSplit,
 	}
-	if withoutMubanchi != nil {
-		return withoutMubanchi, nil
-	}
-
-	numberedKoaza, err := n.tryNumberedKoazaForms(ctx, query, normalizedAddr, form, results)
-	if err != nil {
-		return nil, err
-	}
-	if numberedKoaza != nil {
-		return numberedKoaza, nil
-	}
-
-	chiwari, err := n.tryChiwariForms(ctx, query, normalizedAddr, form, results)
-	if err != nil {
-		return nil, err
-	}
-	if chiwari != nil {
-		return chiwari, nil
-	}
-
-	afterChomeSplit, err := n.tryAfterChomeSplit(ctx, query, normalizedAddr, form, results)
-	if err != nil {
-		return nil, err
-	}
-	if afterChomeSplit != nil {
-		return afterChomeSplit, nil
+	for _, retry := range retries {
+		retried, err := retry(ctx, query, normalizedAddr, form, results)
+		if err != nil {
+			return nil, err
+		}
+		if retried != nil {
+			return retried, nil
+		}
 	}
 	return results, nil
 }

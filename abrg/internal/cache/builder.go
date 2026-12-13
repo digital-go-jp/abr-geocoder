@@ -133,7 +133,7 @@ func loadFromPostgres(ctx context.Context, conn *sql.DB, phaseSec map[string]flo
 	ctx, cancel := context.WithTimeout(ctx, 900*time.Second) // Large datasets need 10+ min
 	defer cancel()
 
-	if _, err := conn.ExecContext(ctx, "SET memory_limit='"+cacheMemoryLimit()+"'"); err != nil {
+	if err := applyMemoryLimit(ctx, conn, cacheMemoryLimit()); err != nil {
 		slog.Warn("failed to set memory limit", "event", "set_memory_limit", "error", err)
 	}
 
