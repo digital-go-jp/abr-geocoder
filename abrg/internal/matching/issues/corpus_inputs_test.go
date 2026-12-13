@@ -211,7 +211,7 @@ func TestCorpusInputs(t *testing.T) {
 				query:                query("前檎市大手町1丁目1-1", category),
 				wantMatchLevel:       model.MatchLevelMachiazaDetail,
 				wantMatchedAddress:   "群馬県前橋市大手町一丁目",
-				wantUnmatchedAddress: []string{},
+				wantUnmatchedAddress: []string{"1-1"},
 			},
 			normalizeTestCase{
 				// The town is looked up under the city corrected from 鷹栖村.

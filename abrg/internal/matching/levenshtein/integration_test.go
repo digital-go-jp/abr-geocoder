@@ -94,6 +94,25 @@ func TestExtractUnmatchedAddress(t *testing.T) {
 		}
 	})
 
+	t.Run("number equal to a written chome stays unmatched", func(t *testing.T) {
+		addr := &model.StructuredAddress{Chome: new("一丁目")}
+		for searchNumbers, want := range map[string][]string{"1": {"1"}, "1-1": {"1-1"}} {
+			searchAddr := "前檎市大手町1@:" + searchNumbers
+			got := extractUnmatchedAddress(searchNumbers, addr, searchAddr, "前檎市大手町1丁目"+searchNumbers, "群馬県前橋市大手町一丁目")
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("searchNumbers %q: got %v, want %v", searchNumbers, got, want)
+			}
+		}
+	})
+
+	t.Run("number equal to an unwritten chome is fully matched (nil)", func(t *testing.T) {
+		addr := &model.StructuredAddress{Chome: new("一丁目")}
+		got := extractUnmatchedAddress("1", addr, "前檎市大手町:1", "前檎市大手町1", "群馬県前橋市大手町一丁目")
+		if got != nil {
+			t.Errorf("got %v, want nil (the number names the chome)", got)
+		}
+	})
+
 	t.Run("no search number returns the standardized remainder", func(t *testing.T) {
 		const norm = "香川県丸亀市原田町字東三分一1926-1"
 		const matched = "香川県丸亀市原田町"
