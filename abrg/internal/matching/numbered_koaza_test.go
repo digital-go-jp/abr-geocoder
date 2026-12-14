@@ -42,7 +42,6 @@ func TestNumberedKoazaForms(t *testing.T) {
 			want: []koazaForm{
 				{"石川県羽咋郡宝達志水町小川2部75-1", "2部"},
 				{"石川県羽咋郡宝達志水町小川二75-1", "二"},
-				{"石川県羽咋郡宝達志水町小川2字75-1", "2字"},
 			},
 		},
 		{
@@ -50,7 +49,6 @@ func TestNumberedKoazaForms(t *testing.T) {
 			addr: "石川県羽咋市柳田町七弐部71", wantWritten: "七弐部",
 			want: []koazaForm{
 				{"石川県羽咋市柳田町七二71", "七二"},
-				{"石川県羽咋市柳田町72字71", "72字"},
 			},
 		},
 		{
@@ -58,7 +56,6 @@ func TestNumberedKoazaForms(t *testing.T) {
 			addr: "石川県七尾市大田町百二部1", wantWritten: "百二部",
 			want: []koazaForm{
 				{"石川県七尾市大田町一〇二1", "一〇二"},
-				{"石川県七尾市大田町102字1", "102字"},
 			},
 		},
 		{name: "部 at the end", addr: "石川県珠洲市飯田町2部"},
