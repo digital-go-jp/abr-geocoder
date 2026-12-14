@@ -81,7 +81,7 @@ func New(feedURL string) *Client {
 		ExpectContinueTimeout: 1 * time.Second,           // AWS SDK default
 		DisableCompression:    false,                     // AWS SDK enables compression
 		ForceAttemptHTTP2:     true,                      // Try HTTP/2 like AWS SDK
-		ResponseHeaderTimeout: 30 * time.Second,          // Limits header recv only; body transfer is unbounded
+		ResponseHeaderTimeout: 30 * time.Second,          // Limits header recv only, leaving body transfer unbounded
 		DialContext: (&net.Dialer{
 			Timeout:   30 * time.Second, // AWS SDK default
 			KeepAlive: 30 * time.Second, // AWS SDK default
@@ -104,11 +104,13 @@ func New(feedURL string) *Client {
 	}
 }
 
-// doWithRetry runs attempt with bounded exponential backoff. One attempt is
-// self-contained (request, status check, body consumption, temp cleanup), so
-// a retry always starts from a clean slate. Connection errors, mid-body
-// failures, 5xx, 429 and 408 are retried; other 4xx fail immediately. The
-// backoff wait aborts as soon as ctx is done.
+// doWithRetry runs attempt with bounded exponential backoff.
+// One attempt is self-contained
+// (request, status check, body consumption, temp cleanup),
+// so a retry always starts from a clean slate.
+// Connection errors, mid-body failures, 5xx, 429 and 408 are retried.
+// Other 4xx fail immediately.
+// The backoff wait aborts as soon as ctx is done.
 func (c *Client) doWithRetry(ctx context.Context, attempt func() error) error {
 	for try := 0; ; try++ {
 		err := attempt()
@@ -122,9 +124,9 @@ func (c *Client) doWithRetry(ctx context.Context, attempt func() error) error {
 		slog.Warn("retrying request", "event", "http_retry",
 			"attempt", try+1, "max_retries", c.retry.maxRetries, "delay", delay, "error", err)
 		if serr := c.sleep(ctx, delay); serr != nil {
-			// The context error comes first so callers can identify
-			// cancellation with errors.Is; the aborted attempt's error is
-			// attached for diagnosis.
+			// The context error comes first
+			// so callers can identify cancellation with errors.Is.
+			// The aborted attempt's error is attached for diagnosis.
 			return fmt.Errorf("retry wait interrupted: %w (last attempt: %w)", serr, err)
 		}
 	}
@@ -216,10 +218,12 @@ func statusError(resp *http.Response) error {
 }
 
 // FetchFeed fetches and parses the DCAT feed with caching.
-// The feed is cached on success; on error, it retries on the next call.
+// The feed is cached on success.
+// On error, it retries on the next call.
 // Thread-safe: concurrent callers are serialized by feedMu.
-// Feed fetches are limited to feedTimeout (30 seconds; small JSON, should be
-// fast) — the limit spans all retry attempts including their backoff waits.
+// Feed fetches are limited to feedTimeout
+// (30 seconds, as the small JSON should be fast).
+// The limit spans all retry attempts including their backoff waits.
 func (c *Client) FetchFeed(ctx context.Context) (*DCATFeed, error) {
 	c.feedMu.Lock()
 	defer c.feedMu.Unlock()
@@ -291,9 +295,9 @@ func (c *Client) ListFilesByPrefix(ctx context.Context, prefix string) ([]FileIn
 
 			modified, err := extractModifiedFromDescription(dataset.Description)
 			if err != nil {
-				// A single bad description is skipped with a warning; if every
-				// matching file fails, the feed format has likely changed and
-				// silently reporting "no changes" would freeze data updates.
+				// A single bad description is skipped with a warning.
+				// If every matching file fails, the feed format has likely changed
+				// and silently reporting "no changes" would freeze data updates.
 				slog.Warn("skipping file with unparsable last-modified",
 					"event", "dcat_parse", "url", dist.AccessURL, "error", err)
 				parseFailures++
@@ -317,8 +321,9 @@ func (c *Client) ListFilesByPrefix(ctx context.Context, prefix string) ([]FileIn
 
 // DownloadFile downloads a file from the given URL to the destination path.
 // Uses atomic write pattern: downloads to .tmp file first, then renames on success.
-// Transient failures — including a connection dropped mid-body — are retried
-// with backoff; each retry restarts the download from scratch.
+// Transient failures — including a connection dropped mid-body —
+// are retried with backoff.
+// Each retry restarts the download from scratch.
 func (c *Client) DownloadFile(ctx context.Context, fileURL, destPath string) error {
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
 		return fmt.Errorf("create directory: %w", err)

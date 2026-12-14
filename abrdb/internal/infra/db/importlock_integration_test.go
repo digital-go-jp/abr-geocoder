@@ -8,11 +8,12 @@ import (
 	"time"
 )
 
-// newIntegrationExecutor connects to the PostgreSQL configured via the DB_*
-// environment variables. An unreachable database skips the test so runs
-// without a database stay green; ABRDB_TEST_REQUIRE_DB=1 turns the skip into
-// a failure for environments that guarantee a database, such as the dedicated
-// CI job. Locally the tests run against the devcontainer database
+// newIntegrationExecutor connects to the PostgreSQL configured
+// via the DB_* environment variables.
+// An unreachable database skips the test so runs without a database stay green.
+// ABRDB_TEST_REQUIRE_DB=1 turns the skip into a failure
+// for environments that guarantee a database, such as the dedicated CI job.
+// Locally the tests run against the devcontainer database
 // (DB_HOST=host.docker.internal, credentials from abrdb/.env).
 func newIntegrationExecutor(t *testing.T) *QueryExecutor {
 	t.Helper()

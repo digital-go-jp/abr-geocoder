@@ -538,3 +538,34 @@ func TestKanjiNoToHyphen(t *testing.T) {
 		})
 	}
 }
+
+func TestKanjiPartToArabic(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"三十五万", "350000"},
+		{"五万千四", "51004"},
+		// A lower place after 万 continues the same number.
+		{"三十五万千", "351000"},
+		{"三十五万千四", "351004"},
+		{"千百十一万千百十一", "11111111"},
+		// Digits in a row are read one by one.
+		{"二八", "28"},
+		{"8", "8"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			if got := kanjiPartToArabic(tt.input); got != tt.want {
+				t.Errorf("kanjiPartToArabic(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestKanjiNoToHyphen_LowerPlaceAfterMan(t *testing.T) {
+	got, _ := kanjiNoToHyphen("三十五万千四ノ三")
+	if want := "351004-3"; got != want {
+		t.Errorf("kanjiNoToHyphen() = %q, want %q", got, want)
+	}
+}

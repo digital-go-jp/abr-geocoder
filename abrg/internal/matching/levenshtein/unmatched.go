@@ -4,6 +4,7 @@ package levenshtein
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/matching/unmatched"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
@@ -38,21 +39,20 @@ func matchesPlaceName(placeName *string, searchNumbers string, stripSuffix func(
 	return false
 }
 
-// IsSearchNumbersPartOfPlaceName reports whether searchNumbers represents a place name component.
+// IsSearchNumbersPartOfPlaceName reports whether searchNumbers is the koaza or the oaza_cho of addr.
 func IsSearchNumbersPartOfPlaceName(addr *model.StructuredAddress, searchNumbers string) bool {
 	// Check koaza (小字) - e.g., koaza="三五十" normalized to "3510"
 	if matchesPlaceName(addr.Koaza, searchNumbers, util.StripGoSuffix) {
 		return true
 	}
 	// Check oaza_cho (大字)
-	if matchesPlaceName(addr.OazaCho, searchNumbers, nil) {
-		return true
-	}
-	// Check chome (丁目) - e.g., "3丁目" -> "3"
-	if matchesPlaceName(addr.Chome, searchNumbers, util.StripChomeSuffix) {
-		return true
-	}
-	return false
+	return matchesPlaceName(addr.OazaCho, searchNumbers, nil)
+}
+
+// writesChome reports whether searchAddr holds a chome ("大手町1@:1-1").
+// The numbers after it are block and lot numbers, even when one equals the chome.
+func writesChome(searchAddr string) bool {
+	return strings.Contains(searchAddr, "@")
 }
 
 // adjustSearchAddrForChome removes the chome prefix from searchNumbers if present.
@@ -62,9 +62,7 @@ func adjustSearchAddrForChome(addr *model.StructuredAddress, searchNumbers, sear
 	if addr.Chome == nil {
 		return searchAddr
 	}
-	chome := *addr.Chome
-	chomeNum := util.StripChomeSuffix(chome)
-	chomeNum, _ = transform.KanjiToArabic(chomeNum)
+	chomeNum := chomeNumber(*addr.Chome)
 
 	if remaining, found := strings.CutPrefix(searchNumbers, chomeNum+"-"); found {
 		return remaining
@@ -75,10 +73,11 @@ func adjustSearchAddrForChome(addr *model.StructuredAddress, searchNumbers, sear
 // extractUnmatchedAddress extracts the unmatched parts of the address.
 // It checks if searchNumbers is part of a place name (koaza/oaza_cho/chome) and handles
 // the extraction of remaining unmatched parts accordingly.
+// When searchAddr writes the chome, the numbers are block and lot numbers,
+// so a number equal to the chome is still unmatched.
 func extractUnmatchedAddress(
 	searchNumbers string,
 	addr *model.StructuredAddress,
-	category model.Category,
 	searchAddr string,
 	normalizedAddr string,
 	matchedAddr string,
@@ -90,8 +89,16 @@ func extractUnmatchedAddress(
 			return nil // nil indicates fully matched (JSON null)
 		}
 
+		adjustedSearchAddr := searchAddr
+		if !writesChome(searchAddr) {
+			// With no chome written, the leading number names the chome - e.g., "3丁目" -> "3"
+			if matchesPlaceName(addr.Chome, searchNumbers, util.StripChomeSuffix) {
+				return nil
+			}
+			adjustedSearchAddr = adjustSearchAddrForChome(addr, searchNumbers, searchAddr)
+		}
+
 		// Number not matched to place name - include in unmatched parts
-		adjustedSearchAddr := adjustSearchAddrForChome(addr, searchNumbers, searchAddr)
 		unmatchedParts := unmatched.ExtractUnmatchedParts(unmatched.Addresses{Normalized: normalizedAddr, Matched: matchedAddr, Search: adjustedSearchAddr})
 
 		// Check if koaza is fully matched
@@ -111,7 +118,7 @@ func extractUnmatchedAddress(
 	}
 
 	// No number to match
-	if category == model.CategoryBasic && strings.Contains(searchAddr, "@") {
+	if writesChome(searchAddr) {
 		return unmatched.ExtractUnmatchedParts(unmatched.Addresses{Normalized: normalizedAddr, Matched: matchedAddr, Search: searchAddr})
 	}
 
@@ -163,7 +170,8 @@ func extractUnmatchedSegments(originalAddr, matchedAddr string) []string {
 			suffix := string(matchedNormalizedRunes[len(matchedNormalizedRunes)-suffixLen:])
 			idx := strings.LastIndex(addrPartNormalized, suffix)
 			if idx >= 0 {
-				// LastIndex returns a byte offset; mapNormPosToOriginal takes a rune position.
+				// LastIndex returns a byte offset.
+				// mapNormPosToOriginal takes a rune position.
 				suffixEndInNorm := len([]rune(addrPartNormalized[:idx])) + suffixLen
 				unmatchedSuffix = mapNormPosToOriginal(addrPart, suffixEndInNorm)
 				break
@@ -173,18 +181,14 @@ func extractUnmatchedSegments(originalAddr, matchedAddr string) []string {
 
 	// Post-process unmatchedSuffix
 	if unmatchedSuffix != "" {
-		// unmatchedSuffix is a slice of the user input, so any lot number is still
-		// attached. A digit therefore means a lot number follows the koaza name,
-		// which makes the leading "字" a marker rather than part of the name.
+		// unmatchedSuffix is a slice of the user input, so any lot number is still attached.
+		// The koaza name before it follows the same rule as the fuzzy path,
+		// so both paths report the same unmatched text for the same koaza.
 		// e.g., "字東三分一1926-1" → "東三分一1926-1"
-		// e.g., "字堤下" → "字堤下"
-		// unmatched.stripAzaMarker is the sibling rule for input without the lot number.
-		//
-		// Context-based stripping (e.g. when 大字 is present and koaza is unmatched)
-		// is handled by callers like extractUnmatchedAddress that have structured
-		// address info.
-		if strings.HasPrefix(unmatchedSuffix, "字") && strings.ContainsAny(unmatchedSuffix, "0123456789") {
-			unmatchedSuffix = strings.TrimPrefix(unmatchedSuffix, "字")
+		// e.g., "字ウシロ1110-4" → "字ウシロ1110-4"
+		// A suffix without a lot number keeps "字" as written.
+		if i := strings.IndexAny(unmatchedSuffix, "0123456789"); i >= 0 {
+			unmatchedSuffix = unmatched.StripAzaMarker(unmatchedSuffix[:i]) + unmatchedSuffix[i:]
 		}
 		unmatchedSuffix = NormalizeUnmatchedNumbers(unmatchedSuffix)
 	}
@@ -241,25 +245,35 @@ func toHalfWidthDigit(r rune) rune {
 // isFullWidthHyphen checks if rune is a full-width hyphen variant.
 //
 // NOTE: intentionally different from the dash set in normalize.NormalizeDashes.
-// That function normalizes raw user input (17 dash variants, ー only between
-// digits); this one post-processes an already-normalized unmatched remainder,
-// so it handles only the variants that survive normalization and converts ー
-// unconditionally (e.g. remainder "2ー3" from a chome split).
+// That function normalizes raw user input (17 dash variants).
+// This one post-processes an already-normalized unmatched remainder,
+// so it handles only the variants that survive normalization.
+// The long vowel mark ー is not in the set, because NormalizeUnmatchedNumbers keeps it after a kana.
 func isFullWidthHyphen(r rune) bool {
-	return r == '−' || r == '－' || r == 'ー' || r == '—' || r == '―'
+	return r == '−' || r == '－' || r == '—' || r == '―'
+}
+
+// isKana reports whether r is a hiragana or a katakana.
+func isKana(r rune) bool {
+	return unicode.In(r, unicode.Hiragana, unicode.Katakana)
 }
 
 // NormalizeUnmatchedNumbers normalizes number patterns in unmatched address.
 //
 //	e.g., "東三分一１９２６番地１" -> "東三分一1926-1"
 //	e.g., "名字八五十2459" -> "名字八五十2459" (no change needed)
+//	e.g., "2ー3センター" -> "2-3センター" (a long vowel mark is kept in a kana word)
 func NormalizeUnmatchedNumbers(s string) string {
 	var result strings.Builder
 	runes := []rune(s)
 	n := len(runes)
 
+	// inKanaWord tells whether the rune before the current one is a kana or a long vowel mark kept after one.
+	inKanaWord := false
 	for i := 0; i < n; i++ {
 		r := runes[i]
+		afterKana := inKanaWord
+		inKanaWord = isKana(r) || (r == 'ー' && afterKana)
 
 		// Full-width digit to half-width
 		if isFullWidthDigit(r) {
@@ -269,6 +283,13 @@ func NormalizeUnmatchedNumbers(s string) string {
 
 		// Full-width hyphen variants to half-width
 		if isFullWidthHyphen(r) {
+			result.WriteRune('-')
+			continue
+		}
+
+		// A long vowel mark after a kana belongs to a word (クリーンアートビル).
+		// Elsewhere it stands for a hyphen (2ー3).
+		if r == 'ー' && !afterKana {
 			result.WriteRune('-')
 			continue
 		}

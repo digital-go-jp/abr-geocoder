@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 
@@ -109,6 +110,30 @@ func TestFindBasicByAddress(t *testing.T) {
 		}
 		if len(results) != 1 {
 			t.Errorf("FindBasicByAddress() returned %d results, want 1", len(results))
+		}
+	})
+
+	// 多摩市貝取 is both 大字貝取 (0030000, more parcels and residential
+	// addresses) and 貝取 (0009000) of lg_code=132241.
+	t.Run("limit keeps the first rows in order", func(t *testing.T) {
+		for _, tt := range []struct {
+			limit int
+			want  []string
+		}{
+			{limit: 5, want: []string{"0030000", "0009000"}},
+			{limit: 1, want: []string{"0030000"}},
+		} {
+			results, err := repo.FindBasicByAddress(ctx, BasicSearchParams{Address: "多摩市貝取", PrefCode: "13", Limit: tt.limit})
+			if err != nil {
+				t.Fatalf("FindBasicByAddress() error = %v", err)
+			}
+			var got []string
+			for _, r := range results {
+				got = append(got, r.MachiazaID)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("limit %d: machiaza_id = %v, want %v", tt.limit, got, tt.want)
+			}
 		}
 	})
 
@@ -231,6 +256,16 @@ func TestFindCityByAddress(t *testing.T) {
 		}
 	})
 
+	t.Run("prefecture filter excludes a city in another prefecture", func(t *testing.T) {
+		result, err := repo.FindCityByAddress(ctx, CitySearchParams{CityAddr: "1000代田区", PrefCode: "27"})
+		if err != nil {
+			t.Fatalf("FindCityByAddress() error = %v", err)
+		}
+		if result != nil {
+			t.Errorf("FindCityByAddress() = %+v, want nil", result)
+		}
+	})
+
 	t.Run("no match returns nil without error", func(t *testing.T) {
 		result, err := repo.FindCityByAddress(ctx, CitySearchParams{LgCode: "999999"})
 		if err != nil {
@@ -278,6 +313,33 @@ func TestFindCityRecordFuzzy(t *testing.T) {
 		}
 		if result == nil || result.LgCode != chiyodaLgCode {
 			t.Errorf("FindCityRecordFuzzy() = %+v, want LgCode %q", result, chiyodaLgCode)
+		}
+	})
+
+	t.Run("tells whether the name alone identifies the city", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			cityPart string
+			want     bool
+		}{
+			{name: "one character differs from one city", cityPart: "1000代田図", want: true},
+			{name: "one character differs from two cities", cityPart: "城東区", want: false},
+			{name: "two characters differ", cityPart: "1000代畑図", want: false},
+			{name: "a character is missing", cityPart: "1000代田", want: false},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				result, err := repo.FindCityRecordFuzzy(ctx, CityFuzzyParams{CityPart: tt.cityPart, PrefCode: "13", MaxEditDistance: 9})
+				if err != nil {
+					t.Fatalf("FindCityRecordFuzzy() error = %v", err)
+				}
+				if result == nil {
+					t.Fatal("FindCityRecordFuzzy() = nil, want a city")
+				}
+				if result.SoleOneCharApart != tt.want {
+					t.Errorf("SoleOneCharApart = %v for %s, want %v", result.SoleOneCharApart, result.City, tt.want)
+				}
+			})
 		}
 	})
 

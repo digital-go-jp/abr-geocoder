@@ -91,9 +91,9 @@ func TestRunImportDryRun_ExitCodes(t *testing.T) {
 			wantExit1: true,
 		},
 		{
-			// A failed ANALYZE leaves files imported but statistics stale;
-			// reporting it as exit 1 makes the daily workflow re-run the
-			// import, which then performs the ANALYZE alone.
+			// A failed ANALYZE leaves files imported but statistics stale.
+			// Reporting it as exit 1 makes the daily workflow re-run the import,
+			// which then performs the ANALYZE alone.
 			name:      "pending analyze alone exits 1",
 			store:     &fakeSummaryStore{pendingAnalyze: []string{"mt_town_unified"}},
 			scan:      &catalog.ScanResult{},
@@ -343,6 +343,35 @@ func TestBuildS3Prefixes(t *testing.T) {
 			}
 			if !tt.wantErr && !slices.Equal(got, tt.want) {
 				t.Errorf("buildS3Prefixes() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateImportConfig(t *testing.T) {
+	pref := []int{13}
+	category := []model.FileCategory{model.FileCategory("mt_town_all")}
+	tests := []struct {
+		name    string
+		config  config.ImportConfig
+		wantErr string
+	}{
+		{"valid", config.ImportConfig{Profile: "basic", EnabledPref: pref, EnabledCategory: category}, ""},
+		{"empty profile", config.ImportConfig{EnabledPref: pref, EnabledCategory: category},
+			"import config profile not found in database: run 'abrdb init' first"},
+		{"empty enabled_pref", config.ImportConfig{Profile: "basic", EnabledCategory: category},
+			"enabled_pref not configured: run 'abrdb init' first"},
+		{"empty enabled_category", config.ImportConfig{Profile: "basic", EnabledPref: pref},
+			"enabled_category not configured: run 'abrdb init' first"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got string
+			if err := validateImportConfig(&tt.config); err != nil {
+				got = err.Error()
+			}
+			if got != tt.wantErr {
+				t.Errorf("validateImportConfig() error = %q, want %q", got, tt.wantErr)
 			}
 		})
 	}

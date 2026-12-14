@@ -10,8 +10,8 @@ import (
 // TSV yields exactly the same pair list as the LF form.
 func TestParseSpecialCharPairs_CRLF(t *testing.T) {
 	want := parseSpecialCharPairs(specialCharsData)
-	if len(want) != 386*2 {
-		t.Fatalf("parseSpecialCharPairs() returned %d pairs, want 386", len(want)/2)
+	if len(want) != 416*2 {
+		t.Fatalf("parseSpecialCharPairs() returned %d pairs, want 416", len(want)/2)
 	}
 
 	crlf := strings.ReplaceAll(specialCharsData, "\n", "\r\n")
@@ -69,6 +69,26 @@ func TestStandardizeSpecialChars(t *testing.T) {
 			name:        "ケ→ガ: 東桜ケ丘",
 			input:       "福島県喜多方市東桜ケ丘",
 			want:        "福島県喜多方市東桜ガ丘",
+			wantChanged: true,
+		},
+		// ヵ → ガ (DB: 兵庫県川辺郡猪名川町木津字正ヵ本)
+		// ABR の町字名は「ヵ」を「ヶ」と同じ用法で使う
+		{
+			name:        "ヵ→ガ: 正ヵ本",
+			input:       "兵庫県川辺郡猪名川町木津字正ヵ本",
+			want:        "兵庫県川辺郡猪名川町木津字正ガ本",
+			wantChanged: true,
+		},
+		{
+			name:        "ゕ→ガ: 正ゕ本",
+			input:       "兵庫県川辺郡猪名川町木津字正ゕ本",
+			want:        "兵庫県川辺郡猪名川町木津字正ガ本",
+			wantChanged: true,
+		},
+		{
+			name:        "ゖ→ガ: 釜ゖ台",
+			input:       "秋田県にかほ市釜ゖ台",
+			want:        "秋田県にかほ市釜ガ台",
 			wantChanged: true,
 		},
 		// が は変換しない（HiraganaToKatakanaで自然にガになる）
@@ -465,6 +485,68 @@ func TestStandardizeSpecialChars(t *testing.T) {
 			name:        "蘒→荻: 蘒ノ尾",
 			input:       "山口県長門市俵山字蘒ノ尾",
 			want:        "山口県長門市俵山字荻ノ尾",
+			wantChanged: true,
+		},
+		// 曾(U+66FE) is the old form of 曽(U+66FD) (DB: 群馬県桐生市小曾根町)
+		{
+			name:        "曾→曽: 小曾根町",
+			input:       "群馬県桐生市小曾根町",
+			want:        "群馬県桐生市小曽根町",
+			wantChanged: true,
+		},
+		// 鷗(U+9DD7) and 鴎(U+9D0E) are forms of one character (DB: 新潟県新潟市東区鷗島町)
+		{
+			name:        "鷗→鴎: 鷗島町",
+			input:       "新潟県新潟市東区鷗島町",
+			want:        "新潟県新潟市東区鴎島町",
+			wantChanged: true,
+		},
+		// 萊(U+840A) and 莱(U+83B1) are forms of one character (DB: 栃木県鹿沼市蓬萊町)
+		{
+			name:        "萊→莱: 蓬萊町",
+			input:       "栃木県鹿沼市蓬萊町",
+			want:        "栃木県鹿沼市蓬莱町",
+			wantChanged: true,
+		},
+		// 蟬(U+87EC) and 蝉(U+8749) are forms of one character (DB: 京都府京都市北区上賀茂蟬ケ垣内町)
+		{
+			name:        "蟬→蝉: 蟬ケ垣内町",
+			input:       "上賀茂蟬ケ垣内町",
+			want:        "上賀茂蝉ガ垣内町",
+			wantChanged: true,
+		},
+		// 麩(U+9EA9) and 麸(U+9EB8) are forms of one character (DB: 愛知県津島市池麸町)
+		{
+			name:        "麩→麸: 池麩町",
+			input:       "愛知県津島市池麩町",
+			want:        "愛知県津島市池麸町",
+			wantChanged: true,
+		},
+		// 巿(U+5DFF) is written for 市(U+5E02), which it resembles.
+		{
+			name:        "巿→市: 浜松巿",
+			input:       "浜松巿中区板屋町",
+			want:        "浜松市中区板屋町",
+			wantChanged: true,
+		},
+		// 䉤(U+4264) and 籔(U+7C54) fold to 薮, as 藪 does (DB: 愛知県北名古屋市鹿田丸䉤)
+		{
+			name:        "䉤→薮: 丸䉤",
+			input:       "愛知県北名古屋市鹿田丸䉤",
+			want:        "愛知県北名古屋市鹿田丸薮",
+			wantChanged: true,
+		},
+		{
+			name:        "籔→薮: 丸籔",
+			input:       "愛知県北名古屋市鹿田丸籔",
+			want:        "愛知県北名古屋市鹿田丸薮",
+			wantChanged: true,
+		},
+		// 𡉻(U+2127B) lies outside the BMP (DB: 宮城県登米市南方町大𡉻)
+		{
+			name:        "𡉻→埣: 大𡉻",
+			input:       "宮城県登米市南方町大𡉻",
+			want:        "宮城県登米市南方町大埣",
 			wantChanged: true,
 		},
 	}

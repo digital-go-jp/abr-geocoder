@@ -20,7 +20,7 @@ func TestBuildTransformSQL(t *testing.T) {
 	}{
 		{
 			// Text-only load: position columns become NULL, no JOIN, join_seq is constant.
-			name: "no position data, no join, no fullwidth",
+			name: "no position data, no join",
 			info: &schema.CategoryInfo{
 				TextColumns: []string{"lg_code", "machiaza_id"},
 				PosColumns:  []string{"rep_lat", "rep_lon"},
@@ -32,19 +32,17 @@ func TestBuildTransformSQL(t *testing.T) {
 		},
 		{
 			// Position data + join columns: base columns alias to t.*, a shared column
-			// (chiban) is not re-emitted from pos, fullwidth chiban is translated, and the
+			// (chiban) is not re-emitted from pos, and the
 			// dedup ROW_NUMBER with deterministic tiebreaker plus the NULL-safe LEFT JOIN appear.
-			name: "position data with join and fullwidth column",
+			name: "position data with join",
 			info: &schema.CategoryInfo{
-				TextColumns:      []string{"lg_code", "chiban"},
-				PosColumns:       []string{"chiban", "rep_lon", "rep_lat"},
-				JoinColumns:      []string{"lg_code"},
-				FullwidthColumns: map[string]bool{"chiban": true},
+				TextColumns: []string{"lg_code", "chiban"},
+				PosColumns:  []string{"chiban", "rep_lon", "rep_lat"},
+				JoinColumns: []string{"lg_code"},
 			},
 			hasPos: true,
 			want: "CREATE OR REPLACE TEMP TABLE out AS\n" +
-				"SELECT t.lg_code as lg_code, " +
-				fmt.Sprintf("%s as chiban, ", convertFullWidthNumbers("t.chiban")) +
+				"SELECT t.lg_code as lg_code, t.chiban as chiban, " +
 				"p.rep_lon as rep_lon, p.rep_lat as rep_lat, " +
 				"ROW_NUMBER() OVER (PARTITION BY t.lg_code ORDER BY p.rep_lon, p.rep_lat) as join_seq\n" +
 				"FROM txt t LEFT JOIN pos p ON t.lg_code IS NOT DISTINCT FROM p.lg_code\n",

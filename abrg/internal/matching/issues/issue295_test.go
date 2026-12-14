@@ -41,14 +41,14 @@ func TestIssue295(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "宮城県仙台市青葉区一番町1丁目",
+			wantMatchedAddress:   "宮城県仙台市青葉区一番町１丁目",
 			wantUnmatchedAddress: []string{"9-1"},
 			wantStructured: map[string]any{
 				FieldPref:    "宮城県",
 				FieldCity:    "仙台市",
 				FieldWard:    "青葉区",
 				FieldOazaCho: "一番町",
-				FieldChome:   "1丁目",
+				FieldChome:   "１丁目",
 			},
 		},
 		{

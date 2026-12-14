@@ -71,7 +71,11 @@ type processorNeeds struct {
 func setupProcessor(ctx context.Context, opts processorOptions, taskName string, needs processorNeeds) (*processorSetup, error) {
 	setup := &processorSetup{}
 
-	dbCache, err := cache.NewDuckDBCache(ctx, opts.CachePath)
+	openCache := cache.NewDuckDBCache
+	if needs.Matcher {
+		openCache = cache.NewDuckDBCacheForMatching
+	}
+	dbCache, err := openCache(ctx, opts.CachePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize cache: %w", err)
 	}

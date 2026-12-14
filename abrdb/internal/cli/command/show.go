@@ -66,8 +66,9 @@ func runShowConfig(ctx context.Context, executor *db.QueryExecutor) error {
 	printIfSet("  import_config_profile: %s\n", cfg.ImportConfigProfile)
 
 	if cfg.ImportConfigProfile != "" {
-		// The database stores only the profile name; show the config this
-		// binary resolves it to, since that is what `abrdb import` will use.
+		// The database stores only the profile name.
+		// Show the config this binary resolves it to,
+		// since that is what `abrdb import` will use.
 		data, err := schema.ProfileYAML(cfg.ImportConfigProfile)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "\nWarning: %v: run 'abrdb init' to reinitialize\n", err)

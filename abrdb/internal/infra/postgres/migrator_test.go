@@ -10,11 +10,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// fakeTx implements the pgx.Tx methods RunMigrations touches; the embedded
-// interface panics on anything else.
+// fakeTx implements the pgx.Tx methods RunMigrations touches.
+// The embedded interface panics on anything else.
 type fakeTx struct {
 	pgx.Tx
-	execErrOn  int // 1-based Exec call number that fails; 0 = never
+	execErrOn  int // 1-based Exec call number that fails, or 0 for never
 	execCalls  int
 	execSQL    []string
 	commitErr  error

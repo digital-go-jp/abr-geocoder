@@ -6,14 +6,17 @@ import (
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
 )
 
-// TestSapporoAbbreviation covers the Sapporo grid written without 条, where
-// 北3西20 stands for 北3条西20丁目. Whichever boundary the writer used — the
-// hyphen the abbreviation puts in place of 丁目, a 丁目 they kept, or kanji
-// numerals throughout — the address must reach the residential level, the
-// same as the spelled-out form.
+// TestSapporoAbbreviation covers the Sapporo grid written without 条,
+// where 北3西20 stands for 北3条西20丁目.
+// Whichever boundary the writer used —
+// the hyphen the abbreviation puts in place of 丁目, a 丁目 they kept,
+// or kanji numerals throughout —
+// the address must reach the residential level,
+// the same as the spelled-out form.
 //
-// The 条-bearing forms are covered by TestIssue157, TestIssue188 and
-// TestIssue262; those never reach the expansion.
+// The 条-bearing forms are covered by TestIssue157, TestIssue188
+// and TestIssue262.
+// Those never reach the expansion.
 func TestSapporoAbbreviation(t *testing.T) {
 	// lg_code 011011 / machiaza_id 0020020 = 北海道札幌市中央区北3条西20丁目.
 	structured := map[string]any{
@@ -23,8 +26,8 @@ func TestSapporoAbbreviation(t *testing.T) {
 		FieldWard:         "中央区",
 		FieldMachiazaDist: nil,
 		FieldKyotoSt:      nil,
-		FieldOazaCho:      "北3条西",
-		FieldChome:        "20丁目",
+		FieldOazaCho:      "北３条西",
+		FieldChome:        "２０丁目",
 		FieldKoaza:        nil,
 		FieldBlkNum:       "1",
 		FieldRsdtNum:      "1",
@@ -49,7 +52,7 @@ func TestSapporoAbbreviation(t *testing.T) {
 			name:                 "sapporo-abbrev-1 [北海道札幌市中央区北3西20-1-1]",
 			query:                query("北海道札幌市中央区北3西20-1-1"),
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西20丁目1-1",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西２０丁目1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured:       structured,
 		},
@@ -58,7 +61,7 @@ func TestSapporoAbbreviation(t *testing.T) {
 			name:                 "sapporo-abbrev-2 [北海道札幌市中央区北3西20丁目1-1]",
 			query:                query("北海道札幌市中央区北3西20丁目1-1"),
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西20丁目1-1",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西２０丁目1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured:       structured,
 		},
@@ -69,7 +72,7 @@ func TestSapporoAbbreviation(t *testing.T) {
 			name:                 "sapporo-abbrev-3 [北海道札幌市中央区北三西二〇-1-1]",
 			query:                query("北海道札幌市中央区北三西二〇-1-1"),
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西20丁目1-1",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西２０丁目1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured:       structured,
 		},
@@ -77,7 +80,7 @@ func TestSapporoAbbreviation(t *testing.T) {
 			name:                 "sapporo-abbrev-4 [北海道札幌市中央区北3条西20丁目1-1]",
 			query:                query("北海道札幌市中央区北3条西20丁目1-1"),
 			wantMatchLevel:       model.MatchLevelResidentialDetail,
-			wantMatchedAddress:   "北海道札幌市中央区北3条西20丁目1-1",
+			wantMatchedAddress:   "北海道札幌市中央区北３条西２０丁目1-1",
 			wantUnmatchedAddress: nil,
 			wantStructured:       structured,
 		},

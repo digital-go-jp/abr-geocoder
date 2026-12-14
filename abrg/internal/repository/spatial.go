@@ -54,7 +54,47 @@ func (r *DB) FindNearestBasic(ctx context.Context, params SpatialParams) ([]Reve
 	query := nearestScan("cache_machiaza", "b",
 		reverseAddrColumns+", b.rsdt_addr_flg, b.lg_code, b.machiaza_id", pf, params)
 
-	return queryRows(ctx, r.db, query, nil, params.Limit, scanBasicResult)
+	results, err := queryRows(ctx, r.db, query, nil, params.Limit, scanBasicResult)
+	if err != nil {
+		return nil, err
+	}
+	return clearMixedRsdtAddrFlg(r, results, func(f *ReverseBaseFields) *ReverseBaseFields { return f })
+}
+
+// loadMixedMachiaza returns the machiaza, keyed by lg_code+machiaza_id, that
+// ABR stores as one row per rsdt_addr_flg because 住居表示実施/非実施 coexist.
+func loadMixedMachiaza(ctx context.Context, db *stmtCache) (map[string]struct{}, error) {
+	keys, err := queryRows(ctx, db,
+		"SELECT printf('%06d%07d', lg_code, machiaza_id) FROM cache_machiaza GROUP BY lg_code, machiaza_id HAVING count(DISTINCT rsdt_addr_flg) > 1",
+		nil, 0, func(rows *sql.Rows) (string, error) {
+			var k string
+			return k, rows.Scan(&k)
+		})
+	if err != nil {
+		return nil, fmt.Errorf("load mixed rsdt_addr_flg machiaza: %w", err)
+	}
+	mixed := make(map[string]struct{}, len(keys))
+	for _, k := range keys {
+		mixed[k] = struct{}{}
+	}
+	return mixed, nil
+}
+
+// clearMixedRsdtAddrFlg sets the rsdt_addr_flg of each result in a mixed
+// machiaza to null, as the forward matcher does: the part of such
+// a machiaza a parcel or a machiaza point lies in is unknown.
+func clearMixedRsdtAddrFlg[T any](r *DB, results []T, base func(*T) *ReverseBaseFields) ([]T, error) {
+	mixed, err := r.mixedMachiaza()
+	if err != nil {
+		return nil, err
+	}
+	for i := range results {
+		f := base(&results[i])
+		if _, ok := mixed[f.LgCode+f.MachiazaID]; ok {
+			f.RsdtAddrFlg = nil
+		}
+	}
+	return results, nil
 }
 
 // nearestScan selects cols, lon, lat and distance from table, nearest first.
@@ -84,6 +124,7 @@ func nearestScan(table, alias, cols, prefClause string, params SpatialParams) st
 // nearestDetailQuery builds the query for cache_rsdtdsp or cache_parcel. It
 // limits the rows before joining cache_machiaza. detailCols are in the order
 // the row scanner expects.
+// A mixed machiaza joins as one row per rsdt_addr_flg, which dedupeRows reduces to one.
 func nearestDetailQuery(table, alias string, detailCols []string, prefClause string, params SpatialParams) string {
 	cols := alias + ".lg_code, " + alias + ".machiaza_id, " + qualifyColumns(alias, detailCols)
 	return fmt.Sprintf(`
@@ -103,6 +144,24 @@ func nearestDetailQuery(table, alias string, detailCols []string, prefClause str
 	`, nearestScan(table, alias, cols, prefClause, params), qualifyColumns("n", detailCols))
 }
 
+// dedupeRows keeps the first of the rows sharing a key.
+// The cache_machiaza join of nearestDetailQuery repeats each row of a mixed
+// machiaza once per rsdt_addr_flg.
+// The copies differ only in that flag, which the caller then sets.
+func dedupeRows[T any](rows []T, key func(*T) string) []T {
+	seen := make(map[string]struct{}, len(rows))
+	kept := rows[:0]
+	for i := range rows {
+		k := key(&rows[i])
+		if _, ok := seen[k]; ok {
+			continue
+		}
+		seen[k] = struct{}{}
+		kept = append(kept, rows[i])
+	}
+	return kept
+}
+
 // FindNearestResidential finds the nearest residential addresses.
 func (r *DB) FindNearestResidential(ctx context.Context, params SpatialParams) ([]ReverseResidentialResult, error) {
 	pf, err := prefFilter("r", params.Pref)
@@ -112,7 +171,19 @@ func (r *DB) FindNearestResidential(ctx context.Context, params SpatialParams) (
 	query := nearestDetailQuery("cache_rsdtdsp", "r",
 		[]string{"blk_id", "rsdt_id", "rsdt2_id", "blk_num", "rsdt_num", "rsdt_num2"}, pf, params)
 
-	return queryRows(ctx, r.db, query, nil, params.Limit, scanResidentialResult)
+	results, err := queryRows(ctx, r.db, query, nil, params.Limit, scanResidentialResult)
+	if err != nil {
+		return nil, err
+	}
+	results = dedupeRows(results, func(res *ReverseResidentialResult) string {
+		return res.LgCode + res.MachiazaID + keyPart(res.BlkID) + keyPart(res.RsdtID) + keyPart(res.Rsdt2ID)
+	})
+	// A residential address lies in the 住居表示実施 part of its machiaza.
+	for i := range results {
+		flg := model.RsdtAddrFlgResidential
+		results[i].RsdtAddrFlg = &flg
+	}
+	return results, nil
 }
 
 // FindNearestParcel finds the nearest parcel addresses.
@@ -124,7 +195,14 @@ func (r *DB) FindNearestParcel(ctx context.Context, params SpatialParams) ([]Rev
 	query := nearestDetailQuery("cache_parcel", "p",
 		[]string{"prc_id", "prc_num1", "prc_num2", "prc_num3"}, pf, params)
 
-	return queryRows(ctx, r.db, query, nil, params.Limit, scanParcelResult)
+	results, err := queryRows(ctx, r.db, query, nil, params.Limit, scanParcelResult)
+	if err != nil {
+		return nil, err
+	}
+	results = dedupeRows(results, func(p *ReverseParcelResult) string {
+		return p.LgCode + p.MachiazaID + keyPart(p.PrcID)
+	})
+	return clearMixedRsdtAddrFlg(r, results, func(p *ReverseParcelResult) *ReverseBaseFields { return &p.ReverseBaseFields })
 }
 
 // reverseBaseScan holds scan variables for the common address fields in reverse queries.
@@ -132,7 +210,7 @@ type reverseBaseScan struct {
 	pref, county, city, ward       sql.Null[string]
 	kyotoSt, oazaCho, chome, koaza sql.Null[string]
 	machiazaDist, rsdtAddrFlg      sql.Null[string]
-	lgCode, machiazaID             sql.Null[string]
+	lgCode, machiazaID             sql.Null[int64]
 	lon, lat, distance             float64
 }
 
@@ -158,8 +236,8 @@ func (v *reverseBaseScan) build() ReverseBaseFields {
 		Koaza:        scanOpt(v.koaza),
 		MachiazaDist: scanOpt(v.machiazaDist),
 		RsdtAddrFlg:  scanOpt(v.rsdtAddrFlg),
-		LgCode:       scanStr(v.lgCode),
-		MachiazaID:   scanStr(v.machiazaID),
+		LgCode:       scanStr(padID(v.lgCode, model.LgCodeLength)),
+		MachiazaID:   scanStr(padID(v.machiazaID, model.MachiazaIDLength)),
 		Lon:          v.lon,
 		Lat:          v.lat,
 		Distance:     v.distance,
@@ -179,7 +257,8 @@ func scanBasicResult(rows *sql.Rows) (ReverseBaseFields, error) {
 
 func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 	var v reverseBaseScan
-	var blkID, rsdtID, rsdt2ID, blkNum, rsdtNum, rsdtNum2 sql.Null[string]
+	var blkID, rsdtID, rsdt2ID sql.Null[int64]
+	var blkNum, rsdtNum, rsdtNum2 sql.Null[string]
 	dest := make([]any, 0, 21)
 	dest = v.appendAddrPtrs(dest)
 	dest = append(dest, &blkID, &rsdtID, &rsdt2ID, &blkNum, &rsdtNum, &rsdtNum2)
@@ -189,9 +268,9 @@ func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 	}
 	return ReverseResidentialResult{
 		ReverseBaseFields: v.build(),
-		BlkID:             scanOpt(blkID),
-		RsdtID:            scanOpt(rsdtID),
-		Rsdt2ID:           scanOpt(rsdt2ID),
+		BlkID:             scanOpt(padID(blkID, model.BlkIDLength)),
+		RsdtID:            scanOpt(padID(rsdtID, model.RsdtIDLength)),
+		Rsdt2ID:           scanOpt(padID(rsdt2ID, model.Rsdt2IDLength)),
 		BlkNum:            scanOpt(blkNum),
 		RsdtNum:           scanOpt(rsdtNum),
 		RsdtNum2:          scanOpt(rsdtNum2),
@@ -200,7 +279,8 @@ func scanResidentialResult(rows *sql.Rows) (ReverseResidentialResult, error) {
 
 func scanParcelResult(rows *sql.Rows) (ReverseParcelResult, error) {
 	var v reverseBaseScan
-	var prcID, prcNum1, prcNum2, prcNum3 sql.Null[string]
+	var prcID sql.Null[int64]
+	var prcNum1, prcNum2, prcNum3 sql.Null[string]
 	dest := make([]any, 0, 19)
 	dest = v.appendAddrPtrs(dest)
 	dest = append(dest, &prcID, &prcNum1, &prcNum2, &prcNum3)
@@ -210,9 +290,17 @@ func scanParcelResult(rows *sql.Rows) (ReverseParcelResult, error) {
 	}
 	return ReverseParcelResult{
 		ReverseBaseFields: v.build(),
-		PrcID:             scanOpt(prcID),
+		PrcID:             scanOpt(padID(prcID, model.PrcIDLength)),
 		PrcNum1:           scanOpt(prcNum1),
 		PrcNum2:           scanOpt(prcNum2),
 		PrcNum3:           scanOpt(prcNum3),
 	}, nil
+}
+
+// keyPart returns *s, or "" for nil, followed by a separator for building keys.
+func keyPart(s *string) string {
+	if s == nil {
+		return "\x00"
+	}
+	return *s + "\x00"
 }

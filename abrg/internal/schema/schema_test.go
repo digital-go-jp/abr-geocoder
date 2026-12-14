@@ -13,8 +13,8 @@ func TestLoadSchema(t *testing.T) {
 		t.Fatalf("loadSchema() error = %v", err)
 	}
 
-	if schema.Version != 4 {
-		t.Errorf("schema.Version = %d, want 4", schema.Version)
+	if schema.Version != 5 {
+		t.Errorf("schema.Version = %d, want 5", schema.Version)
 	}
 
 	expectedTables := []string{"cache_machiaza", "cache_city", "cache_pref", "cache_config"}
@@ -90,10 +90,6 @@ func TestInitSchemaSQL(t *testing.T) {
 	}
 	if strings.Contains(sql, "cache_parcel") {
 		t.Error("InitSchemaSQL should not contain cache_parcel")
-	}
-
-	if !strings.Contains(sql, "DELETE FROM cache_machiaza") {
-		t.Error("InitSchemaSQL should contain DELETE FROM cache_machiaza")
 	}
 }
 

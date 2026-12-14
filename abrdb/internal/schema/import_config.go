@@ -29,10 +29,9 @@ type CategoryConfig struct {
 }
 
 type ColumnDef struct {
-	Name             string `yaml:"name"`
-	Type             string `yaml:"type"`
-	Nullable         bool   `yaml:"nullable"`          // default: false (NOT NULL)
-	ConvertFullwidth bool   `yaml:"convert_fullwidth"` // default: false, apply full-width to half-width conversion
+	Name     string `yaml:"name"`
+	Type     string `yaml:"type"`
+	Nullable bool   `yaml:"nullable"` // default: false (NOT NULL)
 }
 
 // FilterConfig maps column names to allowed values for IN clause filtering.
@@ -141,8 +140,8 @@ func (c *ImportConfig) ToCategoryInfoMap() map[string]*CategoryInfo {
 }
 
 func (cat *CategoryConfig) toCategoryInfo() *CategoryInfo {
-	textCols, textColTypes, fullwidthCols := extractColumnInfo(cat.TextColumns, true)
-	posCols, posColTypes, _ := extractColumnInfo(cat.PosColumns, false)
+	textCols, textColTypes := extractColumnInfo(cat.TextColumns)
+	posCols, posColTypes := extractColumnInfo(cat.PosColumns)
 
 	var filters FilterConfig
 	if cat.Filters != nil {
@@ -150,17 +149,16 @@ func (cat *CategoryConfig) toCategoryInfo() *CategoryInfo {
 	}
 
 	return &CategoryInfo{
-		TableName:        cat.TableName,
-		S3TextPath:       cat.S3TextPath,
-		S3PosPath:        cat.S3PosPath,
-		TextColumns:      textCols,
-		PosColumns:       posCols,
-		JoinColumns:      cat.JoinColumns,
-		OutputColumns:    columnNames(cat.mergeColumns()),
-		Filters:          filters,
-		TextColumnTypes:  textColTypes,
-		PosColumnTypes:   posColTypes,
-		FullwidthColumns: fullwidthCols,
+		TableName:       cat.TableName,
+		S3TextPath:      cat.S3TextPath,
+		S3PosPath:       cat.S3PosPath,
+		TextColumns:     textCols,
+		PosColumns:      posCols,
+		JoinColumns:     cat.JoinColumns,
+		OutputColumns:   columnNames(cat.mergeColumns()),
+		Filters:         filters,
+		TextColumnTypes: textColTypes,
+		PosColumnTypes:  posColTypes,
 	}
 }
 
@@ -173,22 +171,14 @@ func columnNames(columns []ColumnDef) []string {
 	return names
 }
 
-func extractColumnInfo(columns []ColumnDef, trackFullwidth bool) ([]string, map[string]string, map[string]bool) {
+func extractColumnInfo(columns []ColumnDef) ([]string, map[string]string) {
 	names := make([]string, len(columns))
 	types := make(map[string]string, len(columns))
-	var fullwidth map[string]bool
-	if trackFullwidth {
-		fullwidth = make(map[string]bool)
-	}
-
 	for i, col := range columns {
 		names[i] = col.Name
 		types[col.Name], _ = pgTypeToDuckDB(col.Type)
-		if trackFullwidth && col.ConvertFullwidth {
-			fullwidth[col.Name] = true
-		}
 	}
-	return names, types, fullwidth
+	return names, types
 }
 
 var pgTypeToDuckDBMap = map[string]string{
@@ -200,8 +190,9 @@ var pgTypeToDuckDBMap = map[string]string{
 	"DATE":             "DATE",
 }
 
-// pgTypeToDuckDB maps a PostgreSQL type to its DuckDB equivalent. The bool
-// reports whether the mapping was explicit; unmapped types fall back to VARCHAR.
+// pgTypeToDuckDB maps a PostgreSQL type to its DuckDB equivalent.
+// The bool reports whether the mapping was explicit.
+// Unmapped types fall back to VARCHAR.
 func pgTypeToDuckDB(pgType string) (string, bool) {
 	if strings.HasPrefix(pgType, "CHAR") {
 		return "VARCHAR", true
@@ -214,17 +205,16 @@ func pgTypeToDuckDB(pgType string) (string, bool) {
 
 // CategoryInfo holds all metadata for a category used by ETL processing.
 type CategoryInfo struct {
-	TableName        string
-	S3TextPath       string
-	S3PosPath        string
-	TextColumns      []string
-	PosColumns       []string
-	JoinColumns      []string
-	OutputColumns    []string // deduplicated text+pos columns: the single source for INSERT and transform SELECT column lists
-	Filters          FilterConfig
-	TextColumnTypes  map[string]string // column name -> DuckDB type for text CSV
-	PosColumnTypes   map[string]string // column name -> DuckDB type for position CSV
-	FullwidthColumns map[string]bool   // columns that need full-width to half-width conversion
+	TableName       string
+	S3TextPath      string
+	S3PosPath       string
+	TextColumns     []string
+	PosColumns      []string
+	JoinColumns     []string
+	OutputColumns   []string // deduplicated text+pos columns: the single source for INSERT and transform SELECT column lists
+	Filters         FilterConfig
+	TextColumnTypes map[string]string // column name -> DuckDB type for text CSV
+	PosColumnTypes  map[string]string // column name -> DuckDB type for position CSV
 }
 
 // TableColumns returns, per table name, the column names the config defines

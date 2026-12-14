@@ -137,21 +137,24 @@ func cleanupTempTables(ctx context.Context, conn *sql.Conn, tn tableNames) {
 	}
 }
 
-func csvNameFromZip(zipPath string) string {
-	return strings.TrimSuffix(filepath.Base(zipPath), ".zip")
+// zipCSVURL returns the zipfs URL of the CSV inside zipPath.
+// ABR archives hold one CSV named after the archive without ".zip".
+func zipCSVURL(zipPath string) string {
+	return "zip://" + zipPath + "/" + strings.TrimSuffix(filepath.Base(zipPath), ".zip")
 }
 
-// readZipSQL fills tempTable with the distinct rows of columns from a zipped CSV.
+// readZipSQL returns the statement that fills tempTable with the distinct rows of columns from a CSV.
+// The CSV location is the statement's one parameter.
 // The read_csv options limit type-inference sampling and read in parallel on DuckDB 1.4+.
-func readZipSQL(tempTable, zipPath, csvName string, columns []string, columnTypes map[string]string, whereClause string) string {
+func readZipSQL(tempTable string, columns []string, columnTypes map[string]string, whereClause string) string {
 	where := ""
 	if whereClause != "" {
 		where = " WHERE " + whereClause
 	}
 	return fmt.Sprintf(`
         CREATE OR REPLACE TEMP TABLE %s AS
-        SELECT DISTINCT %s FROM read_csv('zip://%s/%s', header = true, auto_detect = true, parallel = true, sample_size = 1000, null_padding = true%s)%s
-    `, tempTable, strings.Join(columns, ", "), zipPath, csvName, buildDTypesParam(columnTypes), where)
+        SELECT DISTINCT %s FROM read_csv(?, header = true, auto_detect = true, parallel = true, sample_size = 1000, null_padding = true%s)%s
+    `, tempTable, strings.Join(columns, ", "), buildDTypesParam(columnTypes), where)
 }
 
 func buildDTypesParam(columnTypes map[string]string) string {
@@ -185,11 +188,9 @@ func (e *ETL) loadTextDataTx(ctx context.Context, tx *sql.Tx, categoryInfo *sche
 		return errors.New("text file path is required")
 	}
 
-	csvName := csvNameFromZip(textPath)
-
 	whereClause := buildWhereClause(categoryInfo.Filters)
-	createTextSQL := readZipSQL(tn.Text, textPath, csvName, categoryInfo.TextColumns, categoryInfo.TextColumnTypes, whereClause)
-	if _, err := tx.ExecContext(ctx, createTextSQL); err != nil {
+	createTextSQL := readZipSQL(tn.Text, categoryInfo.TextColumns, categoryInfo.TextColumnTypes, whereClause)
+	if _, err := tx.ExecContext(ctx, createTextSQL, zipCSVURL(textPath)); err != nil {
 		return fmt.Errorf("read ZIP file %q: %w", textPath, err)
 	}
 
@@ -210,11 +211,9 @@ func (e *ETL) loadPositionDataTx(ctx context.Context, tx *sql.Tx, categoryInfo *
 		return false, nil
 	}
 
-	csvName := csvNameFromZip(posPath)
-
 	// Position data has no status_flg, so it is not filtered.
-	createPosSQL := readZipSQL(tn.Pos, posPath, csvName, categoryInfo.PosColumns, categoryInfo.PosColumnTypes, "")
-	if _, err := tx.ExecContext(ctx, createPosSQL); err != nil {
+	createPosSQL := readZipSQL(tn.Pos, categoryInfo.PosColumns, categoryInfo.PosColumnTypes, "")
+	if _, err := tx.ExecContext(ctx, createPosSQL, zipCSVURL(posPath)); err != nil {
 		// Unlike a missing file, a failed read is an error.
 		return false, err
 	}

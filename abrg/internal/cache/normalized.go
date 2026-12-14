@@ -69,12 +69,12 @@ type normalizedTable struct {
 	sample string
 }
 
-const lgCodeSample = `'lg_code=' || lg_code`
+const lgCodeSample = `'lg_code=' || printf('%06d', lg_code)`
 
 var normalizedTables = []normalizedTable{
 	{name: "cache_pref", parts: prefNormalizedParts, sample: lgCodeSample},
 	{name: "cache_city", parts: cityNormalizedParts, sample: lgCodeSample},
-	{name: "cache_machiaza", parts: machiazaNormalizedParts, sample: lgCodeSample + ` || ' machiaza_id=' || machiaza_id`},
+	{name: "cache_machiaza", parts: machiazaNormalizedParts, sample: lgCodeSample + ` || ' machiaza_id=' || printf('%07d', machiaza_id)`},
 }
 
 const normalizedSampleLimit = 5

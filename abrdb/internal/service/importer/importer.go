@@ -164,12 +164,15 @@ func (s *service) ImportCategoryBatch(ctx context.Context, category []model.File
 	return phaseTimes, nil
 }
 
-// analyzePending refreshes statistics once every category has imported
-// successfully, while the caller still holds the import lock. The target is
-// this run's tables plus the persisted backlog left by earlier runs whose
-// ANALYZE failed. Stale statistics after a bulk import derail the subsequent
-// `abrg cache build` (see Catalog.AnalyzeTables), so an ANALYZE failure fails
-// the import; the persisted marker is only cleared after success.
+// analyzePending refreshes statistics
+// once every category has imported successfully,
+// while the caller still holds the import lock.
+// The target is this run's tables plus the persisted backlog
+// left by earlier runs whose ANALYZE failed.
+// Stale statistics after a bulk import derail the subsequent
+// `abrg cache build` (see Catalog.AnalyzeTables),
+// so an ANALYZE failure fails the import.
+// The persisted marker is only cleared after success.
 func (s *service) analyzePending(ctx context.Context, updatedTables []string, seenTables map[string]struct{}) error {
 	persisted, err := s.store.PendingAnalyzeTables(ctx)
 	if err != nil {

@@ -14,8 +14,8 @@ type Info struct {
 	Path          string
 	Size          int64
 	BuildTime     string // Build time from cache_config
-	SchemaVersion string // Schema version from cache_config; empty if absent
-	Warning       string // Failed schema version check with rebuild advice; empty if the cache is usable
+	SchemaVersion string // Schema version from cache_config, empty if absent
+	Warning       string // Failed schema version check with rebuild advice, empty if the cache is usable
 	Tables        map[string]int
 }
 
@@ -56,20 +56,23 @@ func LoadInfo(ctx context.Context, cachePath string) (*Info, error) {
 
 	info.Tables = make(map[string]int, len(duckdb.AllTables))
 
-	// BuildTime and SchemaVersion are optional; zero value on failure.
+	// BuildTime and SchemaVersion are optional.
+	// They keep the zero value on failure.
 	_ = conn.QueryRowContext(ctx, "SELECT config_value FROM cache_config WHERE config_key = 'build_time'").Scan(&info.BuildTime)
 	_ = conn.QueryRowContext(ctx, "SELECT config_value FROM cache_config WHERE config_key = ?", KeySchemaVersion).Scan(&info.SchemaVersion)
 
-	// Diagnostics intentionally do not reject caches the geocoder would
-	// refuse to open; a failed schema version check becomes a warning with
-	// the rebuild advice instead.
+	// Diagnostics intentionally do not reject caches
+	// the geocoder would refuse to open.
+	// A failed schema version check becomes a warning
+	// with the rebuild advice instead.
 	if err := checkSchemaVersion(ctx, conn); err != nil {
 		info.Warning = err.Error()
 	}
 
-	// Table names are trusted constants from duckdb.AllTables. Tables absent
-	// from the cache (category tables of a build that did not need them) are
-	// omitted; a negative count means the row count is unavailable.
+	// Table names are trusted constants from duckdb.AllTables.
+	// Tables absent from the cache
+	// (category tables of a build that did not need them) are omitted.
+	// A negative count means the row count is unavailable.
 	for _, table := range duckdb.AllTables {
 		exists, err := tableExists(ctx, conn, table)
 		if err != nil {

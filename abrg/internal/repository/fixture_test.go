@@ -2,10 +2,10 @@ package repository
 
 import (
 	"context"
+	"strings"
 	"testing"
 
-	"github.com/digital-go-jp/abr-geocoder/common/duck"
-
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/infra/duckdb"
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/schema"
 )
 
@@ -23,11 +23,11 @@ const (
 const createCategoryTablesSQL = `
 CREATE TABLE cache_rsdtdsp (
 	pref_code SMALLINT,
-	lg_code CHAR(6),
-	machiaza_id CHAR(7),
-	blk_id CHAR(3),
-	rsdt_id CHAR(3),
-	rsdt2_id CHAR(5),
+	lg_code INTEGER,
+	machiaza_id INTEGER,
+	blk_id SMALLINT,
+	rsdt_id SMALLINT,
+	rsdt2_id INTEGER,
 	blk_num VARCHAR,
 	rsdt_num VARCHAR,
 	rsdt_num2 VARCHAR,
@@ -36,9 +36,9 @@ CREATE TABLE cache_rsdtdsp (
 );
 CREATE TABLE cache_parcel (
 	pref_code SMALLINT,
-	lg_code CHAR(6),
-	machiaza_id CHAR(7),
-	prc_id CHAR(15),
+	lg_code INTEGER,
+	machiaza_id INTEGER,
+	prc_id BIGINT,
 	prc_num1 VARCHAR,
 	prc_num2 VARCHAR,
 	prc_num3 VARCHAR,
@@ -51,7 +51,7 @@ func newFixtureRepo(t *testing.T) *DB {
 	t.Helper()
 	ctx := context.Background()
 
-	db, err := duck.Open("")
+	db, err := duckdb.Open("")
 	if err != nil {
 		t.Fatalf("open in-memory duckdb: %v", err)
 	}
@@ -76,6 +76,8 @@ func newFixtureRepo(t *testing.T) *DB {
 		 VALUES (13, '131016', '0001000', 1, '東京都', NULL, '千代田区', NULL,
 			 NULL, '紀尾井町', NULL, NULL, NULL, 0,
 			 '1000代田区紀尾井町', FALSE, 3, 3, 139.7350, 35.6814)`,
+		`INSERT INTO cache_city (pref_code, lg_code, pref, county, city, ward, normalized_address, lon, lat)
+		 VALUES (13, '131016', '東京都', NULL, '千代田区', NULL, '1000代田区', 139.7536, 35.6940)`,
 		// Block-only row, then rows with rsdt_num and rsdt_num2, each slightly
 		// farther from the fixture point so distance ordering is deterministic.
 		`INSERT INTO cache_rsdtdsp
@@ -87,9 +89,9 @@ func newFixtureRepo(t *testing.T) *DB {
 		`INSERT INTO cache_parcel
 			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, prc_num2, prc_num3, lon, lat)
 		 VALUES
-			(13, '131016', '0001000', '000000010', '10', NULL, NULL, 139.7351, 35.6814),
-			(13, '131016', '0001000', '000000010000002', '10', '2', NULL, 139.7352, 35.6814),
-			(13, '131016', '0001000', '000000010000002000003', '10', '2', '3', 139.7353, 35.6814)`,
+			(13, '131016', '0001000', '000000000000010', '10', NULL, NULL, 139.7351, 35.6814),
+			(13, '131016', '0001000', '000001000000200', '10', '2', NULL, 139.7352, 35.6814),
+			(13, '131016', '0001000', '000001000020003', '10', '2', '3', 139.7353, 35.6814)`,
 	}
 	for _, stmt := range fixtures {
 		if _, err := db.ExecContext(ctx, stmt); err != nil {
@@ -202,8 +204,8 @@ func TestFindParcelExact_Fixture(t *testing.T) {
 		if result == nil {
 			t.Fatal("FindParcelExact() = nil, want prc_num1-only row")
 		}
-		if strVal(result.PrcID) != "000000010" || strVal(result.PrcNum1) != "10" {
-			t.Errorf("PrcID/PrcNum1 = %s/%s, want 000000010/10", strVal(result.PrcID), strVal(result.PrcNum1))
+		if strVal(result.PrcID) != "000000000000010" || strVal(result.PrcNum1) != "10" {
+			t.Errorf("PrcID/PrcNum1 = %s/%s, want 000000000000010/10", strVal(result.PrcID), strVal(result.PrcNum1))
 		}
 		if result.PrcNum2 != nil || result.PrcNum3 != nil {
 			t.Errorf("PrcNum2/PrcNum3 = %s/%s, want nil", strVal(result.PrcNum2), strVal(result.PrcNum3))
@@ -241,6 +243,22 @@ func TestFindParcelExact_Fixture(t *testing.T) {
 
 	t.Run("unknown parcel number returns nil", func(t *testing.T) {
 		result, err := repo.FindParcelExact(ctx, fixtureLgCode, fixtureMachiazaID, ParcelFilter{PrcNum1: "99"})
+		if err != nil {
+			t.Fatalf("FindParcelExact() error = %v", err)
+		}
+		if result != nil {
+			t.Errorf("FindParcelExact() = %+v, want nil", result)
+		}
+	})
+
+	// A lot that exists only with a third part does not answer a two-part lookup.
+	t.Run("two-part filter does not match three-part row", func(t *testing.T) {
+		if _, err := repo.db.ExecContext(ctx, `INSERT INTO cache_parcel
+			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, prc_num2, prc_num3, lon, lat)
+			VALUES (13, '131016', '0001000', '000000020000001000005', '20', '1', '5', 139.7354, 35.6814)`); err != nil {
+			t.Fatalf("insert fixture: %v", err)
+		}
+		result, err := repo.FindParcelExact(ctx, fixtureLgCode, fixtureMachiazaID, ParcelFilter{PrcNum1: "20", PrcNum2: "1"})
 		if err != nil {
 			t.Fatalf("FindParcelExact() error = %v", err)
 		}
@@ -365,4 +383,107 @@ func TestFindNearestParcel_Fixture(t *testing.T) {
 			t.Errorf("FindNearestParcel() returned %d results, want 0", len(results))
 		}
 	})
+}
+
+// TestBasicByAddressQueryUsesIndex guards the lookup against falling back to a
+// scan of the whole cache_machiaza, which leaves the results unchanged.
+func TestBasicByAddressQueryUsesIndex(t *testing.T) {
+	ctx := context.Background()
+	repo := newFixtureRepo(t)
+	if _, err := repo.db.ExecContext(ctx, `INSERT INTO cache_machiaza
+		(pref_code, lg_code, machiaza_id, rsdt_addr_flg, normalized_address, parcel_count, rsdtdsp_count)
+		SELECT 13, '131016', lpad(i::VARCHAR, 7, '0'), 0, '町' || i, 0, 0 FROM range(10000) t(i)`); err != nil {
+		t.Fatalf("insert rows: %v", err)
+	}
+	indexSQL, err := schema.GetCreateIndexesSQL()
+	if err != nil {
+		t.Fatalf("generate index SQL: %v", err)
+	}
+	if _, err := repo.db.ExecContext(ctx, indexSQL); err != nil {
+		t.Fatalf("create indexes: %v", err)
+	}
+
+	// The second address runs on the statement prepared for the first.
+	for _, addr := range []string{"町12", "町9876"} {
+		var key, plan string
+		if err := repo.db.QueryRowContext(ctx, "EXPLAIN ANALYZE "+basicByAddressQuery, addr).Scan(&key, &plan); err != nil {
+			t.Fatalf("explain %s: %v", basicByAddressQuery, err)
+		}
+		if !strings.Contains(plan, "Index Scan") {
+			t.Errorf("plan for %q has no index scan:\n%s", addr, plan)
+		}
+	}
+}
+
+// TestFindNearest_MixedRsdtAddrFlg covers a machiaza where 住居表示実施/非実施
+// coexist, which ABR stores as one row per rsdt_addr_flg.
+// Each reverse result is one row, with the flag the forward matcher reports:
+// 1 for a residential address, null for a parcel or the machiaza itself.
+func TestFindNearest_MixedRsdtAddrFlg(t *testing.T) {
+	ctx := context.Background()
+	repo := newFixtureRepo(t)
+	const lon, lat = 139.8000, 35.7000
+	stmts := []string{
+		`INSERT INTO cache_machiaza
+			(pref_code, lg_code, machiaza_id, rsdt_addr_flg, pref, city, oaza_cho, normalized_address, parcel_count, rsdtdsp_count, lon, lat)
+		 VALUES
+			(13, '131016', '0002000', 0, '東京都', '千代田区', '混在町', '1000代田区混在町', 1, 0, NULL, NULL),
+			(13, '131016', '0002000', 1, '東京都', '千代田区', '混在町', '1000代田区混在町', 0, 1, 139.8000, 35.7000)`,
+		`INSERT INTO cache_rsdtdsp
+			(pref_code, lg_code, machiaza_id, blk_id, rsdt_id, blk_num, rsdt_num, lon, lat)
+		 VALUES (13, '131016', '0002000', '001', '001', '1', '1', 139.8000, 35.7000)`,
+		`INSERT INTO cache_parcel
+			(pref_code, lg_code, machiaza_id, prc_id, prc_num1, lon, lat)
+		 VALUES (13, '131016', '0002000', '000000000000001', '1', 139.8000, 35.7000)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := repo.db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("insert fixture: %v", err)
+		}
+	}
+	params := SpatialParams{Lon: lon, Lat: lat, Limit: 1, Radius: 1000}
+
+	tests := []struct {
+		name    string
+		find    func() ([]ReverseBaseFields, error)
+		wantFlg string
+	}{
+		{"residential", func() ([]ReverseBaseFields, error) {
+			rs, err := repo.FindNearestResidential(ctx, params)
+			return baseFields(rs, func(r ReverseResidentialResult) ReverseBaseFields { return r.ReverseBaseFields }), err
+		}, "1"},
+		{"parcel", func() ([]ReverseBaseFields, error) {
+			rs, err := repo.FindNearestParcel(ctx, params)
+			return baseFields(rs, func(r ReverseParcelResult) ReverseBaseFields { return r.ReverseBaseFields }), err
+		}, "<nil>"},
+		{"basic", func() ([]ReverseBaseFields, error) {
+			return repo.FindNearestBasic(ctx, params)
+		}, "<nil>"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			results, err := tt.find()
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("returned %d results, want 1", len(results))
+			}
+			got := results[0]
+			if got.MachiazaID != "0002000" || strVal(got.OazaCho) != "混在町" {
+				t.Errorf("MachiazaID/OazaCho = %q/%s, want 0002000/混在町", got.MachiazaID, strVal(got.OazaCho))
+			}
+			if strVal(got.RsdtAddrFlg) != tt.wantFlg {
+				t.Errorf("RsdtAddrFlg = %s, want %s", strVal(got.RsdtAddrFlg), tt.wantFlg)
+			}
+		})
+	}
+}
+
+func baseFields[T any](rs []T, base func(T) ReverseBaseFields) []ReverseBaseFields {
+	out := make([]ReverseBaseFields, len(rs))
+	for i, r := range rs {
+		out[i] = base(r)
+	}
+	return out
 }

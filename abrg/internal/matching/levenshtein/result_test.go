@@ -1,9 +1,11 @@
 package levenshtein
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/digital-go-jp/abr-geocoder/abrg/internal/model"
+	"github.com/digital-go-jp/abr-geocoder/abrg/internal/repository"
 )
 
 func TestExtractSearchNumbers(t *testing.T) {
@@ -63,26 +65,16 @@ func TestExtractSearchNumbers(t *testing.T) {
 	}
 }
 
-func TestShouldSkipBasicCategory(t *testing.T) {
+func TestShouldSkipChomeResult(t *testing.T) {
 	tests := []struct {
 		name          string
-		category      model.Category
 		searchAddr    string
 		searchNumbers string
 		stdAddress    string
 		want          bool
 	}{
 		{
-			name:          "not basic category",
-			category:      model.CategoryParcel,
-			searchAddr:    "港区虎ノ門",
-			searchNumbers: "",
-			stdAddress:    "港区虎ノ門1@",
-			want:          false,
-		},
-		{
 			name:          "search has @",
-			category:      model.CategoryBasic,
 			searchAddr:    "港区虎ノ門1@",
 			searchNumbers: "",
 			stdAddress:    "港区虎ノ門1@",
@@ -90,7 +82,6 @@ func TestShouldSkipBasicCategory(t *testing.T) {
 		},
 		{
 			name:          "search has numbers",
-			category:      model.CategoryBasic,
 			searchAddr:    "港区虎ノ門",
 			searchNumbers: "1-2-3",
 			stdAddress:    "港区虎ノ門1@",
@@ -98,7 +89,6 @@ func TestShouldSkipBasicCategory(t *testing.T) {
 		},
 		{
 			name:          "result has no @",
-			category:      model.CategoryBasic,
 			searchAddr:    "港区虎ノ門",
 			searchNumbers: "",
 			stdAddress:    "港区虎ノ門",
@@ -106,7 +96,6 @@ func TestShouldSkipBasicCategory(t *testing.T) {
 		},
 		{
 			name:          "should skip - no search @ or numbers, result has @",
-			category:      model.CategoryBasic,
 			searchAddr:    "港区虎ノ門",
 			searchNumbers: "",
 			stdAddress:    "港区虎ノ門1@",
@@ -116,8 +105,8 @@ func TestShouldSkipBasicCategory(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := shouldSkipBasicCategory(tt.category, tt.searchAddr, tt.searchNumbers, tt.stdAddress); got != tt.want {
-				t.Errorf("shouldSkipBasicCategory() = %v, want %v", got, tt.want)
+			if got := shouldSkipChomeResult(tt.searchAddr, tt.searchNumbers, tt.stdAddress); got != tt.want {
+				t.Errorf("shouldSkipChomeResult() = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -380,8 +369,9 @@ func TestIsFalseChomeMatch(t *testing.T) {
 		want       bool
 	}{
 		{
-			// 一ノ山 became "1ノ山" via kanji-to-arabic; that "1" is part of a place
-			// name, so matching "久保田1@" (久保田1丁目) would be a false chome match.
+			// 一ノ山 became "1ノ山" via kanji-to-arabic.
+			// That "1" is part of a place name,
+			// so matching "久保田1@" (久保田1丁目) would be a false chome match.
 			name:       "digit from place name is not a chome",
 			searchAddr: "久保田1ノ山:1523",
 			stdAddress: "久保田1@",
@@ -429,6 +419,108 @@ func TestIsFalseChomeMatch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := isFalseChomeMatch(tt.searchAddr, tt.stdAddress); got != tt.want {
 				t.Errorf("isFalseChomeMatch(%q, %q) = %v, want %v", tt.searchAddr, tt.stdAddress, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTownBeforeParcelPrefix(t *testing.T) {
+	tests := []struct {
+		name       string
+		searchAddr string
+		want       string
+	}{
+		{name: "katakana prefix before colon", searchAddr: "吾妻郡東吾妻町3島ヰ:6697", want: "吾妻郡東吾妻町3島"},
+		{name: "kanji prefix before colon", searchAddr: "西牟婁郡白浜町甲:402", want: "西牟婁郡白浜町"},
+		{name: "prefix before trailing numbers", searchAddr: "羽咋市柳田町ヒヱ145-1", want: "羽咋市柳田町ヒ"},
+		{name: "no prefix", searchAddr: "吾妻郡東吾妻町3島:6697", want: ""},
+		{name: "no numbers", searchAddr: "吾妻郡東吾妻町3島ヰ", want: ""},
+		{name: "prefix alone", searchAddr: "ヰ:6697", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := townBeforeParcelPrefix(tt.searchAddr, ExtractSearchNumbers(tt.searchAddr))
+			if got != tt.want {
+				t.Errorf("townBeforeParcelPrefix(%q) = %q, want %q", tt.searchAddr, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSortByScore(t *testing.T) {
+	named := func(addr string, score float64) model.MatchedResult {
+		return model.MatchedResult{MatchedAddress: addr, Score: score}
+	}
+	tests := []struct {
+		name    string
+		search  string
+		results []model.MatchedResult
+		addrs   []string
+		want    []string
+	}{
+		{
+			name:    "higher score first",
+			search:  "a",
+			results: []model.MatchedResult{named("a", 0.5), named("b", 0.9)},
+			addrs:   []string{"a", "b"},
+			want:    []string{"b", "a"},
+		},
+		{
+			name:    "of two towns differing in kana size, the one as written first",
+			search:  "7ツ池:2-2",
+			results: []model.MatchedResult{named("七ッ池町", 0.6), named("七ツ池町", 0.6)},
+			addrs:   []string{"7ッ池町", "7ツ池町"},
+			want:    []string{"七ツ池町", "七ッ池町"},
+		},
+		{
+			name:    "the small kana as written first",
+			search:  "7ッ池:2-2",
+			results: []model.MatchedResult{named("七ツ池町", 0.6), named("七ッ池町", 0.6)},
+			addrs:   []string{"7ツ池町", "7ッ池町"},
+			want:    []string{"七ッ池町", "七ツ池町"},
+		},
+		{
+			name:    "another town of the same score keeps its place",
+			search:  "チョロベツ:76-10",
+			results: []model.MatchedResult{named("チヨロベツ", 0.7), named("チョロベツ沢", 0.7)},
+			addrs:   []string{"チヨロベツ", "チョロベツ沢"},
+			want:    []string{"チヨロベツ", "チョロベツ沢"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			var s []scored
+			for i, r := range tt.results {
+				s = append(s, scored{r, tt.addrs[i]})
+			}
+			for _, r := range sortByScore(s, []rune(tt.search)) {
+				got = append(got, r.MatchedAddress)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("sortByScore() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestToMatchedResultScore(t *testing.T) {
+	tests := []struct {
+		name       string
+		searchAddr string
+		dbAddr     string
+		want       float64
+	}{
+		{"same address", "坂井市丸岡町8ツ口", "坂井市丸岡町8ツ口", 1},
+		{"another kana size is not an exact match", "坂井市丸岡町8ッ口", "坂井市丸岡町8ツ口", maxFuzzyMatchScore},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			brd := &repository.BasicResult{NormalizedAddress: tt.dbAddr}
+			got := toMatchedResult(brd, tt.searchAddr, []rune(tt.searchAddr), "", tt.searchAddr)
+			if got.Score != tt.want {
+				t.Errorf("Score = %v, want %v", got.Score, tt.want)
 			}
 		})
 	}

@@ -31,9 +31,10 @@ func NewCityBoundary(cityStrings []string) *CityBoundary {
 }
 
 // Find returns the byte index immediately after the city boundary in addr.
-// It prefers the longest known city name that is a prefix of addr; if none
-// matches (or the matcher is nil/empty) it falls back to the findCityBoundary
-// heuristic, preserving behavior for ward-only and prefecture-prefixed inputs.
+// It prefers the longest known city name that is a prefix of addr.
+// If none matches (or the matcher is nil/empty)
+// it falls back to the findCityBoundary heuristic,
+// preserving behavior for ward-only and prefecture-prefixed inputs.
 func (b *CityBoundary) Find(addr string) int {
 	if b != nil && len(b.set) > 0 {
 		// Probe by byte offset: a substring of addr shares its backing array, so

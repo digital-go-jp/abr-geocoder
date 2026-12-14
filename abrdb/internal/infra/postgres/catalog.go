@@ -227,10 +227,12 @@ func (c *Catalog) GetPendingSummary(ctx context.Context) ([]PendingSummary, erro
 	return results, nil
 }
 
-// CountOrphanPosFiles counts pending pos files that have no text counterpart
-// in the catalog. The feed publishes such files for a few municipalities;
-// imports always start from the text file, so these rows stay needs_import
-// forever and never appear in the pending summary.
+// CountOrphanPosFiles counts pending pos files
+// that have no text counterpart in the catalog.
+// The feed publishes such files for a few municipalities.
+// Imports always start from the text file,
+// so these rows stay needs_import forever
+// and never appear in the pending summary.
 func (c *Catalog) CountOrphanPosFiles(ctx context.Context) (int, error) {
 	var count int
 	err := c.executor.QueryRow(ctx, `

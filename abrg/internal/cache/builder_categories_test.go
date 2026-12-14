@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"path/filepath"
 	"testing"
 
@@ -34,13 +35,16 @@ CREATE TABLE pg.public.mt_parcel_unified (
 	prc_num1 VARCHAR, prc_num2 VARCHAR, prc_num3 VARCHAR, rep_lon FLOAT, rep_lat FLOAT);
 
 INSERT INTO pg.public.mt_pref_unified VALUES ('130001', '東京都', 139.6917, 35.6895);
-INSERT INTO pg.public.mt_city_unified VALUES ('131016', NULL, '千代田区', NULL, 139.7536, 35.6940);
+INSERT INTO pg.public.mt_city_unified VALUES
+	('131024', NULL, '中央区', NULL, 139.7720, 35.6707),
+	('131016', NULL, '千代田区', NULL, 139.7536, 35.6940);
 INSERT INTO pg.public.mt_town_unified VALUES
-	('131016', '0001000', 1, 0, '紀尾井町', NULL, NULL, NULL, 0, 139.7350, 35.6814),
-	('131016', '0002000', 0, 0, '北の丸公園', NULL, NULL, NULL, 0, 139.7530, 35.6910);
+	('131024', '0003000', 0, 0, '築地', NULL, NULL, NULL, 0, 139.7720, 35.6680),
+	('131016', '0002000', 0, 0, '北の丸公園', NULL, NULL, NULL, 0, 139.7530, 35.6910),
+	('131016', '0001000', 1, 0, '紀尾井町', NULL, NULL, NULL, 0, 139.7350, 35.6814);
 INSERT INTO pg.public.mt_rsdtdsp_blk_unified VALUES ('131016', '0001000', '001', '1', 139.7351, 35.6814);
 INSERT INTO pg.public.mt_rsdtdsp_rsdt_unified VALUES ('131016', '0001000', '001', '002', NULL, '2', NULL, 139.7352, 35.6814);
-INSERT INTO pg.public.mt_parcel_unified VALUES ('131016', '0002000', '000000010', '10', NULL, NULL, 139.7531, 35.6910);
+INSERT INTO pg.public.mt_parcel_unified VALUES ('131016', '0002000', '000000000000010', '10', NULL, NULL, 139.7531, 35.6910);
 `
 
 // newCategoryBuildCache runs the build pipeline for the given category into a
@@ -121,7 +125,7 @@ func TestBuildCacheTables_Categories(t *testing.T) {
 			}
 			var rsdtdspCount, parcelCount int
 			if err := conn.QueryRowContext(ctx,
-				"SELECT rsdtdsp_count, parcel_count FROM cache_machiaza WHERE machiaza_id = '0001000'").
+				"SELECT rsdtdsp_count, parcel_count FROM cache_machiaza WHERE machiaza_id = 1000").
 				Scan(&rsdtdspCount, &parcelCount); err != nil {
 				t.Fatalf("read machiaza counts: %v", err)
 			}
@@ -132,7 +136,7 @@ func TestBuildCacheTables_Categories(t *testing.T) {
 				t.Errorf("parcel_count of residential machiaza = %d, want 0", parcelCount)
 			}
 			if err := conn.QueryRowContext(ctx,
-				"SELECT parcel_count FROM cache_machiaza WHERE machiaza_id = '0002000'").
+				"SELECT parcel_count FROM cache_machiaza WHERE machiaza_id = 2000").
 				Scan(&parcelCount); err != nil {
 				t.Fatalf("read parcel machiaza count: %v", err)
 			}
@@ -140,8 +144,9 @@ func TestBuildCacheTables_Categories(t *testing.T) {
 				t.Errorf("parcel_count = %d, want %d", parcelCount, want)
 			}
 
-			// The built cache passes the open-time checks. The read-write
-			// connection must close first; a read-only open cannot coexist with it.
+			// The built cache passes the open-time checks.
+			// The read-write connection must close first.
+			// A read-only open cannot coexist with it.
 			if err := conn.Close(); err != nil {
 				t.Fatalf("close build connection: %v", err)
 			}
@@ -151,5 +156,61 @@ func TestBuildCacheTables_Categories(t *testing.T) {
 			}
 			_ = c.Close()
 		})
+	}
+}
+
+// The ids are integers so that a lookup compares numbers and reads no string dictionary.
+func TestBuildCacheTables_IDColumnsAreIntegers(t *testing.T) {
+	_, conn := newCategoryBuildCache(t, "all")
+
+	want := map[string]string{
+		"cache_pref.lg_code":         "INTEGER",
+		"cache_city.lg_code":         "INTEGER",
+		"cache_machiaza.lg_code":     "INTEGER",
+		"cache_machiaza.machiaza_id": "INTEGER",
+		"cache_rsdtdsp.lg_code":      "INTEGER",
+		"cache_rsdtdsp.machiaza_id":  "INTEGER",
+		"cache_rsdtdsp.blk_id":       "SMALLINT",
+		"cache_rsdtdsp.rsdt_id":      "SMALLINT",
+		"cache_rsdtdsp.rsdt2_id":     "INTEGER",
+		"cache_parcel.lg_code":       "INTEGER",
+		"cache_parcel.machiaza_id":   "INTEGER",
+		"cache_parcel.prc_id":        "BIGINT",
+	}
+	rows, err := conn.QueryContext(t.Context(), `
+		SELECT table_name || '.' || column_name, data_type FROM information_schema.columns
+		WHERE column_name = 'lg_code' OR column_name LIKE '%\_id' ESCAPE '\'`)
+	if err != nil {
+		t.Fatalf("read column types: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	got := map[string]string{}
+	for rows.Next() {
+		var column, dataType string
+		if err := rows.Scan(&column, &dataType); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		got[column] = dataType
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate: %v", err)
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("id column types = %v, want %v", got, want)
+	}
+}
+
+// A search narrowed to a city or prefecture skips the row groups of the others
+// only when the rows of each lg_code are stored together.
+func TestBuildCacheTables_MachiazaSortedByID(t *testing.T) {
+	_, conn := newCategoryBuildCache(t, "basic")
+
+	var got string
+	if err := conn.QueryRowContext(t.Context(),
+		"SELECT list(lg_code::BIGINT * 10000000 + machiaza_id ORDER BY rowid)::VARCHAR FROM cache_machiaza").Scan(&got); err != nil {
+		t.Fatalf("read machiaza order: %v", err)
+	}
+	if want := "[1310160001000, 1310160002000, 1310240003000]"; got != want {
+		t.Errorf("lg_code and machiaza_id in stored order = %s, want %s", got, want)
 	}
 }

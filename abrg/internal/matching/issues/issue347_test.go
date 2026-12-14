@@ -26,7 +26,7 @@ func TestIssue347(t *testing.T) {
 			name:               "issue347-1 [鹿嶋市宮中1丁目1番1号] no prefecture, 茨城県 side",
 			query:              query("鹿嶋市宮中1丁目1番1号"),
 			wantMatchLevel:     model.MatchLevelResidentialDetail,
-			wantMatchedAddress: "茨城県鹿嶋市宮中1丁目1-1",
+			wantMatchedAddress: "茨城県鹿嶋市宮中１丁目1-1",
 			wantStructured: map[string]any{
 				FieldPref:    "茨城県",
 				FieldCity:    "鹿嶋市",

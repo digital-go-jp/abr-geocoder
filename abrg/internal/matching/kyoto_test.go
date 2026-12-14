@@ -7,7 +7,6 @@ import (
 )
 
 func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
-	strPtr := func(s string) *string { return &s }
 
 	tests := []struct {
 		name       string
@@ -19,10 +18,10 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 		{
 			name: "上長者町通千本東入愛染寺町",
 			sa: &model.StructuredAddress{
-				City:    strPtr("京都市"),
-				Ward:    strPtr("上京区"),
-				KyotoSt: strPtr("上長者町通千本東入"),
-				OazaCho: strPtr("愛染寺町"),
+				City:    new("京都市"),
+				Ward:    new("上京区"),
+				KyotoSt: new("上長者町通千本東入"),
+				OazaCho: new("愛染寺町"),
 			},
 			afterColon: "123",
 			want:       "京都市上京区愛染寺町:123",
@@ -30,10 +29,10 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 		{
 			name: "大宮通元誓願寺下ル石薬師町",
 			sa: &model.StructuredAddress{
-				City:    strPtr("京都市"),
-				Ward:    strPtr("上京区"),
-				KyotoSt: strPtr("大宮通元誓願寺下る"),
-				OazaCho: strPtr("石薬師町"),
+				City:    new("京都市"),
+				Ward:    new("上京区"),
+				KyotoSt: new("大宮通元誓願寺下る"),
+				OazaCho: new("石薬師町"),
 			},
 			afterColon: "",
 			want:       "京都市上京区石薬師町",
@@ -41,10 +40,10 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 		{
 			name: "七本松通中立売下る一番町",
 			sa: &model.StructuredAddress{
-				City:    strPtr("京都市"),
-				Ward:    strPtr("上京区"),
-				KyotoSt: strPtr("七本松通中立売下る"),
-				OazaCho: strPtr("一番町"),
+				City:    new("京都市"),
+				Ward:    new("上京区"),
+				KyotoSt: new("七本松通中立売下る"),
+				OazaCho: new("一番町"),
 			},
 			afterColon: "45",
 			want:       "京都市上京区一番町:45",
@@ -52,10 +51,10 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 		{
 			name: "大宮通丸太町上る一町目",
 			sa: &model.StructuredAddress{
-				City:    strPtr("京都市"),
-				Ward:    strPtr("上京区"),
-				KyotoSt: strPtr("大宮通丸太町上る"),
-				OazaCho: strPtr("一町目"),
+				City:    new("京都市"),
+				Ward:    new("上京区"),
+				KyotoSt: new("大宮通丸太町上る"),
+				OazaCho: new("一町目"),
 			},
 			afterColon: "",
 			want:       "京都市上京区一町目",
@@ -63,10 +62,10 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 		{
 			name: "non-kyoto address",
 			sa: &model.StructuredAddress{
-				City:    strPtr("大阪市"),
-				Ward:    strPtr("中央区"),
-				OazaCho: strPtr("難波"),
-				Chome:   strPtr("1丁目"),
+				City:    new("大阪市"),
+				Ward:    new("中央区"),
+				OazaCho: new("難波"),
+				Chome:   new("1丁目"),
 			},
 			afterColon: "1-1",
 			want:       "大阪市中央区難波1丁目:1-1",
@@ -83,159 +82,34 @@ func TestBuildSearchAddrWithoutKyotoSt(t *testing.T) {
 	}
 }
 
-func TestMergeKyotoStToResults(t *testing.T) {
-	strPtr := func(s string) *string { return &s }
+func TestNamesAnotherTown(t *testing.T) {
+	result := func(oazaCho, chome *string) model.MatchedResult {
+		return model.MatchedResult{StructuredAddress: model.StructuredAddress{OazaCho: oazaCho, Chome: chome}}
+	}
 
-	t.Run("merge kyoto_st from basic to parcel", func(t *testing.T) {
-		basicResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("中京区"),
-					KyotoSt: strPtr("寺町通御池上る"),
-					OazaCho: strPtr("上本能寺前町"),
-				},
-				IDs: model.IDs{
-					MachiazaID:  strPtr("0098104"),
-					RsdtAddrFlg: strPtr("1"),
-				},
-			},
-		}
-
-		destResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("中京区"),
-					OazaCho: strPtr("上本能寺前町"),
-				},
-				IDs: model.IDs{
-					MachiazaID: strPtr("0098000"),
-				},
-			},
-		}
-
-		mergeKyotoStToResults(destResults, basicResults)
-
-		if destResults[0].StructuredAddress.KyotoSt == nil {
-			t.Error("KyotoSt should be merged")
-		}
-		if *destResults[0].StructuredAddress.KyotoSt != "寺町通御池上る" {
-			t.Errorf("KyotoSt = %q, want %q", *destResults[0].StructuredAddress.KyotoSt, "寺町通御池上る")
-		}
-		if *destResults[0].IDs.MachiazaID != "0098104" {
-			t.Errorf("MachiazaID = %q, want %q", *destResults[0].IDs.MachiazaID, "0098104")
-		}
-	})
-
-	t.Run("no merge when basic has no kyoto_st", func(t *testing.T) {
-		basicResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("大阪市"),
-					Ward:    strPtr("中央区"),
-					OazaCho: strPtr("難波"),
-				},
-			},
-		}
-
-		destResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("大阪市"),
-					Ward:    strPtr("中央区"),
-					OazaCho: strPtr("難波"),
-				},
-			},
-		}
-
-		mergeKyotoStToResults(destResults, basicResults)
-
-		if destResults[0].StructuredAddress.KyotoSt != nil {
-			t.Error("KyotoSt should remain nil")
-		}
-	})
-
-	t.Run("no merge when basic results is empty", func(t *testing.T) {
-		basicResults := []model.MatchedResult{}
-
-		destResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("上京区"),
-					OazaCho: strPtr("愛染寺町"),
-				},
-			},
-		}
-
-		mergeKyotoStToResults(destResults, basicResults)
-
-		if destResults[0].StructuredAddress.KyotoSt != nil {
-			t.Error("KyotoSt should remain nil")
-		}
-	})
-
-	t.Run("no merge when dest results is empty", func(t *testing.T) {
-		basicResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("上京区"),
-					KyotoSt: strPtr("上長者町通千本東入"),
-					OazaCho: strPtr("愛染寺町"),
-				},
-			},
-		}
-
-		destResults := []model.MatchedResult{}
-
-		// Should not panic
-		mergeKyotoStToResults(destResults, basicResults)
-
-		if len(destResults) != 0 {
-			t.Error("destResults should remain empty")
-		}
-	})
-
-	t.Run("skip merge when dest already has kyoto_st", func(t *testing.T) {
-		basicResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("上京区"),
-					KyotoSt: strPtr("上長者町通千本東入"),
-					OazaCho: strPtr("愛染寺町"),
-				},
-				IDs: model.IDs{
-					MachiazaID: strPtr("0001001"),
-				},
-			},
-		}
-
-		destResults := []model.MatchedResult{
-			{
-				StructuredAddress: model.StructuredAddress{
-					City:    strPtr("京都市"),
-					Ward:    strPtr("上京区"),
-					KyotoSt: strPtr("大宮通元誓願寺下る"), // already has different street
-					OazaCho: strPtr("愛染寺町"),
-				},
-				IDs: model.IDs{
-					MachiazaID: strPtr("0001002"),
-				},
-			},
-		}
-
-		mergeKyotoStToResults(destResults, basicResults)
-
-		// Should keep original kyoto_st
-		if *destResults[0].StructuredAddress.KyotoSt != "大宮通元誓願寺下る" {
-			t.Errorf("KyotoSt = %q, want %q", *destResults[0].StructuredAddress.KyotoSt, "大宮通元誓願寺下る")
-		}
-		// Should keep original machiaza_id
-		if *destResults[0].IDs.MachiazaID != "0001002" {
-			t.Errorf("MachiazaID = %q, want %q", *destResults[0].IDs.MachiazaID, "0001002")
-		}
-	})
+	tests := []struct {
+		name    string
+		results []model.MatchedResult
+		town    model.MatchedResult
+		want    bool
+	}{
+		{"another town", []model.MatchedResult{result(new("岡松町"), nil)}, result(new("亀屋町"), nil), true},
+		{"same town", []model.MatchedResult{result(new("亀屋町"), nil)}, result(new("亀屋町"), nil), false},
+		{"chome inside the town name", []model.MatchedResult{result(new("笹屋町三丁目"), nil)}, result(new("笹屋町"), new("三丁目")), false},
+		{"chome inside the town name in another numeral", []model.MatchedResult{result(new("笹屋町三丁目"), nil)}, result(new("笹屋町"), new("3丁目")), false},
+		{"same town with and without a chome", []model.MatchedResult{result(new("笹屋町"), nil)}, result(new("笹屋町"), new("三丁目")), false},
+		{"towns whose names differ by a variant character", []model.MatchedResult{result(new("船屋町"), nil)}, result(new("舟屋町"), nil), true},
+		{"chome inside the town name in full-width digits", []model.MatchedResult{result(new("笹屋町３丁目"), nil)}, result(new("笹屋町"), new("三丁目")), false},
+		{"another town with the same chome", []model.MatchedResult{result(new("松屋町"), new("三丁目"))}, result(new("笹屋町"), new("三丁目")), true},
+		{"no results", nil, result(new("亀屋町"), nil), false},
+		{"result without a town", []model.MatchedResult{result(nil, nil)}, result(new("亀屋町"), nil), false},
+		{"written town without a name", []model.MatchedResult{result(new("岡松町"), nil)}, result(nil, nil), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := namesAnotherTown(tt.results, &tt.town); got != tt.want {
+				t.Errorf("namesAnotherTown() = %v, want %v", got, tt.want)
+			}
+		})
+	}
 }

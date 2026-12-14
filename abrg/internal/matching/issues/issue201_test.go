@@ -11,7 +11,8 @@ import (
 // https://github.com/digital-go-jp/abr-geocoder/issues/201
 //
 // 漢数字の小字で末尾を重複させないことを確認する。
-// 該当する小字が存在しない場合は町字レベルでマッチし、元の表記が未マッチに残る。
+// When the city has no such machiaza directly under it, the match stops at the city
+// and the numeral stays unmatched as written.
 func TestIssue201(t *testing.T) {
 	runNormalizeTests(t, []normalizeTestCase{
 		{
@@ -55,7 +56,7 @@ func TestIssue201(t *testing.T) {
 				Limit:    1,
 			},
 			wantMatchLevel:       model.MatchLevelMachiazaDetail,
-			wantMatchedAddress:   "石川県加賀市大聖寺上木町95の",
+			wantMatchedAddress:   "石川県加賀市大聖寺上木町９５の",
 			wantUnmatchedAddress: nil,
 			wantStructured: map[string]any{
 				FieldPref:         "石川県",
@@ -66,7 +67,7 @@ func TestIssue201(t *testing.T) {
 				FieldKyotoSt:      nil,
 				FieldOazaCho:      "大聖寺上木町",
 				FieldChome:        nil,
-				FieldKoaza:        "95の",
+				FieldKoaza:        "９５の",
 				FieldBlkNum:       nil,
 				FieldRsdtNum:      nil,
 				FieldRsdtNum2:     nil,

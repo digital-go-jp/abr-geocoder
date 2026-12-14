@@ -1,40 +1,46 @@
 # DuckDB Cache Schema for abrg geocoder
-version: 4
+version: 5
 
+# The id columns (lg_code, machiaza_id, ...) are integers: a lookup then compares
+# numbers and reads no string dictionary. abrg writes them back zero-padded.
 tables:
+  # Rows are ordered by lg_code and machiaza_id, so a search narrowed to a city or
+  # prefecture reads only its row groups.
+  # Strings are stored uncompressed, because a fuzzy or prefix search reads many of
+  # them and a compressed column unpacks its dictionary at the start of every scan.
   cache_machiaza:
     description: "Town/machiaza-level address data"
     columns:
       - name: pref_code
         type: SMALLINT
       - name: lg_code
-        type: CHAR(6)
+        type: INTEGER
       - name: machiaza_id
-        type: CHAR(7)
+        type: INTEGER
       - name: rsdt_addr_flg
         type: SMALLINT
       - name: pref
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: county
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: city
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: ward
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: kyoto_st
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: oaza_cho
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: chome
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: koaza
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: machiaza_dist
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: wake_num_flg
         type: SMALLINT
       - name: normalized_address
-        type: VARCHAR
+        type: VARCHAR USING COMPRESSION 'uncompressed'
       - name: has_chome
         type: BOOLEAN
         default: "FALSE"
@@ -58,7 +64,7 @@ tables:
       - name: pref_code
         type: SMALLINT
       - name: lg_code
-        type: CHAR(6)
+        type: INTEGER
       - name: pref
         type: VARCHAR
       - name: county
@@ -80,7 +86,7 @@ tables:
       - name: pref_code
         type: SMALLINT
       - name: lg_code
-        type: CHAR(6)
+        type: INTEGER
       - name: pref
         type: VARCHAR
       - name: normalized_address

@@ -5,9 +5,10 @@ type ReverseQuery struct {
 	Lon      float64  `json:"lon"`
 	Lat      float64  `json:"lat"`
 	Category Category `json:"category"`
-	// Pref restricts results to one prefecture code. "all" disables the
-	// filter; an empty string is not equivalent and leaves prefecture
-	// detection off in the matching engine.
+	// Pref restricts results to one prefecture code.
+	// "all" disables the filter.
+	// An empty string is not equivalent
+	// and leaves prefecture detection off in the matching engine.
 	Pref  string `json:"pref"`
 	Limit int    `json:"limit"`
 }
