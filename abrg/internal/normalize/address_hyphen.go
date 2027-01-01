@@ -71,6 +71,9 @@ var (
 	// banGoSpelling matches the other spellings of N番M号:
 	// N番地M号, N番地のM号, N番地-M号, N番-M号, and each with M-P for M.
 	banGoSpelling = regexp.MustCompile(`(\d+)番(?:地[のノ-]?|-)(\d+(?:-\d+)?)号`)
+	// noBeforeRoom matches の before a room or floor number that follows N番M号 or N-M.
+	// The number after の is not part of the address number.
+	noBeforeRoom = regexp.MustCompile(`(\d+番\d+(?:-\d+)*号|\d+-\d+) ?[のノ](\d+(?:号室|階|[Ff](?:$|[^A-Za-z])))`)
 	// banNumberEnd matches text that ends in N番.
 	banNumberEnd = regexp.MustCompile(`\d番$`)
 	// banchiNo handles: N番地の/ノM -> N-M
@@ -384,6 +387,10 @@ func AddressNumbersToHyphen(s string) (string, bool) {
 	// N番地M号 and its variants are N番M号 in another spelling, so they take the rules of N番M号.
 	if strings.Contains(s, "番") && strings.Contains(s, "号") {
 		s = respellBanGo(s)
+	}
+
+	if strings.Contains(s, "の") || strings.Contains(s, "ノ") {
+		s = noBeforeRoom.ReplaceAllString(s, "${1} ${2}")
 	}
 
 	// N番M with a 号 or 棟 suffix is handled by the dedicated rules below, so

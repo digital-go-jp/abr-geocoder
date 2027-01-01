@@ -781,6 +781,15 @@ func TestAddressNumbersToHyphen(t *testing.T) {
 			expected: "3-7",
 			changed:  true,
 		},
+		{name: "issue540/号の部屋番号", input: "23番21号の301号室", expected: "23-21 301号室", changed: true},
+		{name: "issue540/号ノ部屋番号", input: "23番21号ノ301号室", expected: "23-21 301号室", changed: true},
+		{name: "issue540/のの前の空白", input: "23番21号 の301号室", expected: "23-21 301号室", changed: true},
+		{name: "issue540/枝番が2つ", input: "23番21-5-6号の3階", expected: "23-21-5-6 3階", changed: true},
+		{name: "issue540/号の階", input: "23番21号の2階", expected: "23-21 2階", changed: true},
+		{name: "issue540/番地N号のF", input: "23番地21号の2F", expected: "23-21 2F", changed: true},
+		{name: "issue540/ハイフン表記のF", input: "23-21の2F", expected: "23-21 2F", changed: true},
+		{name: "issue540/階の無い枝番", input: "23-21の2", expected: "23-21-2", changed: true},
+		{name: "issue540/Fで始まる建物名", input: "23-21の2Forest", expected: "23-21-2 Forest", changed: true},
 	}
 
 	for _, tt := range tests {
