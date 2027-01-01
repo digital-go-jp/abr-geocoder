@@ -53,6 +53,7 @@ type fakeStore struct {
 	deleted        []string
 	empty          bool
 	indexed        []string
+	indexErr       error
 	analyzed       [][]string
 	analyzeErr     error
 	pendingAnalyze []string // persisted analyze backlog, mutated like the real store
@@ -104,7 +105,7 @@ func (f *fakeStore) EnsureLgCodeIndex(_ context.Context, tableName string) error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.indexed = append(f.indexed, tableName)
-	return nil
+	return f.indexErr
 }
 
 func (f *fakeStore) PendingImportsByCategory(_ context.Context, _ []model.FileCategory) (map[model.FileCategory][]*model.File, error) {
@@ -398,20 +399,26 @@ func TestImportCategoryBatch_LoadFailureSkipsAnalyze(t *testing.T) {
 		model.CategoryPref: {textFile(model.CategoryPref, "pref/13", "pref_text.zip")},
 	}}
 
-	svc := newService(loader, store, model.CategoryPref)
+	svc := New(loader, store, noopMonitor{}, downloadDir, map[string]*schema.CategoryInfo{
+		string(model.CategoryPref): {TableName: "mt_pref_unified"},
+	})
 	if _, err := svc.ImportCategoryBatch(t.Context(), []model.FileCategory{model.CategoryPref}); err == nil {
 		t.Fatal("err = nil, want load failure")
 	}
 	if len(store.analyzed) != 0 {
 		t.Errorf("AnalyzeTables calls = %v, want none after a failed import", store.analyzed)
 	}
+	// Recorded before the write, so files already marked imported are finished later.
+	if !slices.Equal(store.pendingAnalyze, []string{"mt_pref_unified"}) {
+		t.Errorf("pendingAnalyze = %v, want [mt_pref_unified]", store.pendingAnalyze)
+	}
 }
 
 // --- Codex review: analyze_pending persistence ---
 
 // TestImportCategoryBatch_PersistsAnalyzeBacklog pins the recovery contract:
-// each imported table is recorded in the persisted backlog before ANALYZE
-// runs, and the backlog is cleared exactly once after a successful ANALYZE.
+// each imported table is recorded in the persisted backlog before it is
+// written, and the backlog is cleared exactly once after a successful ANALYZE.
 func TestImportCategoryBatch_PersistsAnalyzeBacklog(t *testing.T) {
 	cat := model.FileCategory("a")
 	store := &fakeStore{pending: map[model.FileCategory][]*model.File{
@@ -459,9 +466,31 @@ func TestImportCategoryBatch_AnalyzeFailureKeepsBacklog(t *testing.T) {
 	}
 }
 
-// TestImportCategoryBatch_AnalyzeOnlyRun: no pending files but a persisted
-// backlog from an earlier failed run - ANALYZE runs alone and clears it.
-func TestImportCategoryBatch_AnalyzeOnlyRun(t *testing.T) {
+// A run that stops while indexing has already marked its files imported,
+// so the next run depends on the backlog to index and analyze the table.
+func TestImportCategoryBatch_IndexFailureKeepsBacklog(t *testing.T) {
+	indexErr := errors.New("index boom")
+	cat := model.FileCategory("a")
+	store := &fakeStore{
+		pending:  map[model.FileCategory][]*model.File{cat: {textFile(cat, "a/1", "a1.zip")}},
+		indexErr: indexErr,
+	}
+	svc := New(&fakeLoader{}, store, noopMonitor{}, downloadDir, map[string]*schema.CategoryInfo{
+		"a": {TableName: "mt_shared"},
+	})
+
+	if _, err := svc.ImportCategoryBatch(t.Context(), []model.FileCategory{cat}); !errors.Is(err, indexErr) {
+		t.Fatalf("err = %v, want wrapped %v", err, indexErr)
+	}
+	if !slices.Equal(store.pendingAnalyze, []string{"mt_shared"}) {
+		t.Errorf("pendingAnalyze = %v, want [mt_shared]", store.pendingAnalyze)
+	}
+}
+
+// TestImportCategoryBatch_BacklogOnlyRun: no pending files but a persisted
+// backlog from an earlier stopped run - the backlog tables are indexed and
+// analyzed, then cleared.
+func TestImportCategoryBatch_BacklogOnlyRun(t *testing.T) {
 	loader := &fakeLoader{}
 	store := &fakeStore{
 		pending:        map[model.FileCategory][]*model.File{},
@@ -473,7 +502,10 @@ func TestImportCategoryBatch_AnalyzeOnlyRun(t *testing.T) {
 		t.Fatalf("ImportCategoryBatch: %v", err)
 	}
 	if len(loader.calls) != 0 {
-		t.Errorf("LoadData calls = %d, want 0 in an analyze-only run", len(loader.calls))
+		t.Errorf("LoadData calls = %d, want 0 in a backlog-only run", len(loader.calls))
+	}
+	if !slices.Equal(store.indexed, []string{"mt_town_unified", "mt_parcel_unified"}) {
+		t.Errorf("indexed = %v, want the backlog tables", store.indexed)
 	}
 	want := [][]string{{"mt_town_unified", "mt_parcel_unified"}}
 	if len(store.analyzed) != 1 || !slices.Equal(store.analyzed[0], want[0]) {

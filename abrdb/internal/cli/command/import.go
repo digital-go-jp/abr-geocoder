@@ -162,7 +162,7 @@ type importServices struct {
 }
 
 // pendingSummaryStore reports pending download/import counts per category and
-// the tables still awaiting their post-import ANALYZE.
+// the tables still awaiting their post-import index and ANALYZE.
 type pendingSummaryStore interface {
 	GetPendingSummary(ctx context.Context) ([]postgres.PendingSummary, error)
 	PendingAnalyzeTables(ctx context.Context) ([]string, error)
@@ -292,8 +292,8 @@ func runImportWithChangeDetection(
 	}
 
 	// Determine if there's anything to do. A non-empty analyze backlog counts
-	// as pending work even without file changes, so a failed ANALYZE is
-	// retried by the next scheduled run instead of being dropped.
+	// as pending work even without file changes, so an unfinished index or ANALYZE
+	// is retried by the next scheduled run instead of being dropped.
 	hasS3Changes := len(scanResult.UpdatedFiles) > 0
 	hasPendingWork := len(pendingSummary) > 0
 	hasPendingAnalyze := len(pendingAnalyze) > 0
@@ -308,7 +308,7 @@ func runImportWithChangeDetection(
 	// Log what we're doing
 	switch {
 	case !hasS3Changes && !hasPendingWork:
-		slog.Info("resuming pending analyze",
+		slog.Info("resuming pending index and analyze",
 			"event", "import",
 			"tables", pendingAnalyze,
 		)
@@ -381,7 +381,7 @@ func runImportPipeline(
 // It disables the early return when no new S3 changes are detected,
 // so the run can finish the leftover work.
 // With only an analyze backlog, ImportCategoryBatch finds no pending files
-// and runs the ANALYZE step alone.
+// and only indexes and analyzes the backlog tables.
 // force re-imports every in-scope file regardless of change detection.
 // It reports whether the import step ran.
 func executeImportPipeline(
@@ -448,9 +448,9 @@ func printDryRunSummary(ctx context.Context, store pendingSummaryStore, scanResu
 
 // reportDryRunSummary prints the dry-run summary and returns
 // ChangesPendingError (exit 1) when there is anything to download or import,
-// or when a previous run left tables awaiting ANALYZE. The exit code meaning
-// is unchanged - 1 still means "the next import run has work to do" - which
-// lets the daily workflow re-run the import and self-heal a failed ANALYZE.
+// or when a previous run left tables awaiting index and ANALYZE. The exit code
+// meaning is unchanged - 1 still means "the next import run has work to do" -
+// which lets the daily workflow re-run the import and finish them.
 func reportDryRunSummary(pendingSummary []postgres.PendingSummary, scanResult *catalog.ScanResult, pendingAnalyze []string, verbose bool) error {
 	pendingImports := make(map[model.FileCategory]int)
 	for _, s := range pendingSummary {
@@ -494,7 +494,7 @@ func reportDryRunSummary(pendingSummary []postgres.PendingSummary, scanResult *c
 	}
 
 	if len(pendingAnalyze) > 0 {
-		printStatus("  analyze pending: %s", strings.Join(pendingAnalyze, ", "))
+		printStatus("  index and analyze pending: %s", strings.Join(pendingAnalyze, ", "))
 	}
 
 	printStatus("Total: %d files to download, %d pairs to import", totalDownload, totalImport)

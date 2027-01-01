@@ -73,7 +73,10 @@ func (s *service) startStage(name string) func() {
 // long it takes: on a freshly loaded table it runs without output of its own.
 func (s *service) ensureLgCodeIndex(ctx context.Context, tableName string) error {
 	defer s.startStage("Indexing " + tableName)()
-	return s.store.EnsureLgCodeIndex(ctx, tableName)
+	if err := s.store.EnsureLgCodeIndex(ctx, tableName); err != nil {
+		return fmt.Errorf("ensure lg_code index on %q: %w", tableName, err)
+	}
+	return nil
 }
 
 // ImportCategoryBatch imports downloaded data for multiple category values into the database.
@@ -132,6 +135,13 @@ func (s *service) ImportCategoryBatch(ctx context.Context, category []model.File
 			return nil, fmt.Errorf("check %q is empty: %w", categoryInfo.TableName, err)
 		}
 
+		// Persist the obligation to index and ANALYZE before writing: files are
+		// marked imported one by one, so only this marker lets a later run
+		// finish a table when this run stops.
+		if err := s.store.AddPendingAnalyzeTable(ctx, categoryInfo.TableName); err != nil {
+			return nil, fmt.Errorf("record pending analyze for %q: %w", categoryInfo.TableName, err)
+		}
+
 		categoryStart := time.Now()
 		taskName := fmt.Sprintf("Importing %s", cat)
 		if err := util.ExecuteConcurrently(ctx, pairs, func(ctx context.Context, pair catalog.FilePairing) error {
@@ -141,19 +151,13 @@ func (s *service) ImportCategoryBatch(ctx context.Context, category []model.File
 		}
 
 		if err := s.ensureLgCodeIndex(ctx, categoryInfo.TableName); err != nil {
-			return nil, fmt.Errorf("ensure lg_code index on %q: %w", categoryInfo.TableName, err)
+			return nil, err
 		}
 		phaseTimes[string(cat)] = time.Since(categoryStart).Seconds()
 
 		if _, seen := seenTables[categoryInfo.TableName]; !seen {
 			seenTables[categoryInfo.TableName] = struct{}{}
 			updatedTables = append(updatedTables, categoryInfo.TableName)
-		}
-		// Persist the ANALYZE obligation as soon as the table is written: the
-		// files are already marked imported, so only this marker lets a later
-		// run redo an ANALYZE that fails or never runs.
-		if err := s.store.AddPendingAnalyzeTable(ctx, categoryInfo.TableName); err != nil {
-			return nil, fmt.Errorf("record pending analyze for %q: %w", categoryInfo.TableName, err)
 		}
 	}
 
@@ -164,11 +168,12 @@ func (s *service) ImportCategoryBatch(ctx context.Context, category []model.File
 	return phaseTimes, nil
 }
 
-// analyzePending refreshes statistics
+// analyzePending indexes backlog tables and refreshes statistics
 // once every category has imported successfully,
 // while the caller still holds the import lock.
 // The target is this run's tables plus the persisted backlog
-// left by earlier runs whose ANALYZE failed.
+// left by earlier runs that stopped before ANALYZE.
+// Those may also lack the index, so it is ensured first.
 // Stale statistics after a bulk import derail the subsequent
 // `abrg cache build` (see Catalog.AnalyzeTables),
 // so an ANALYZE failure fails the import.
@@ -182,6 +187,9 @@ func (s *service) analyzePending(ctx context.Context, updatedTables []string, se
 	for _, table := range persisted {
 		if _, seen := seenTables[table]; !seen {
 			seenTables[table] = struct{}{}
+			if err := s.ensureLgCodeIndex(ctx, table); err != nil {
+				return err
+			}
 			analyzeTables = append(analyzeTables, table)
 		}
 	}
