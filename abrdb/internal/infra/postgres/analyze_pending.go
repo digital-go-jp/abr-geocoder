@@ -13,14 +13,14 @@ import (
 )
 
 // configKeyAnalyzePending is the abrdb_config key holding the JSON array of
-// tables that were written by an import but whose post-import ANALYZE has not
-// completed. Files flip to needs_import=false before ANALYZE runs, so without
-// this marker a failed ANALYZE would leave the next dry-run reporting "no
-// changes" and the statistics stale forever.
+// tables that an import started to write but whose index and ANALYZE have not
+// completed. Files flip to needs_import=false before those run, so without
+// this marker a stopped run would leave the next dry-run reporting "no
+// changes" and the table unfinished forever.
 const configKeyAnalyzePending = "analyze_pending"
 
-// PendingAnalyzeTables returns the persisted set of tables still awaiting
-// ANALYZE. A missing key means none.
+// PendingAnalyzeTables returns the persisted set of tables whose index and
+// ANALYZE have not completed. A missing key means none.
 func (c *Catalog) PendingAnalyzeTables(ctx context.Context) ([]string, error) {
 	var value string
 	row := c.executor.QueryRow(ctx,
@@ -39,8 +39,8 @@ func (c *Catalog) PendingAnalyzeTables(ctx context.Context) ([]string, error) {
 	return tables, nil
 }
 
-// AddPendingAnalyzeTable records that tableName was written
-// and still needs ANALYZE, merging with the persisted set.
+// AddPendingAnalyzeTable records that tableName is about to be written
+// and needs its index and ANALYZE, merging with the persisted set.
 // The read-modify-write is not transactional.
 // Writers run under the import advisory lock,
 // so there is a single writer at a time.
